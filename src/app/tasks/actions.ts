@@ -16,9 +16,9 @@ async function setDoneAndNotify(id: unknown, done: boolean): Promise<void> {
     await setTaskDone(s, id, done);
     if (!before) return null;
     const members = before.assigneeId === null && done && !before.completedAt ? (await listMembers(s.tx)).map((x) => x.userId) : [];
-    return { s, actor: m.displayName, before, to: togetherCompletionRecipients(s.userId, before, done, members) };
+    return { who: { userId: s.userId, familyId: s.familyId }, actor: m.displayName, before, to: togetherCompletionRecipients(s.userId, before, done, members) };
   });
-  if (r) notifyLater(r.s, r.to, togetherDonePayload(r.actor, r.before.id, r.before.title));
+  if (r) notifyLater(r.who, r.to, togetherDonePayload(r.actor, r.before.id, r.before.title));
 }
 
 export type AddTaskState = { error?: string; ok?: number };
@@ -32,9 +32,9 @@ export async function addTaskAction(prev: AddTaskState, form: FormData): Promise
         repeat: form.get("repeat"), repeatEvery: form.get("repeatEvery"), repeatUnit: form.get("repeatUnit"),
       });
       const t = await getTask(s, id);
-      return { s, actor: m.displayName, id, title: t?.title ?? "", to: assignmentRecipients(s.userId, null, t?.assigneeId ?? null) };
+      return { who: { userId: s.userId, familyId: s.familyId }, actor: m.displayName, id, title: t?.title ?? "", to: assignmentRecipients(s.userId, null, t?.assigneeId ?? null) };
     });
-    notifyLater(r.s, r.to, assignedPayload(r.actor, r.id, r.title));
+    notifyLater(r.who, r.to, assignedPayload(r.actor, r.id, r.title));
   } catch (e) {
     if (e instanceof ValidationError) return { error: e.message };
     throw e;
@@ -64,9 +64,9 @@ export async function saveTaskAction(_: SaveTaskState, form: FormData): Promise<
       const before = await getTask(s, id);
       await updateTask(s, id, fields(form));
       const t = await getTask(s, id);
-      return { s, actor: m.displayName, id: String(id), title: t?.title ?? "", to: assignmentRecipients(s.userId, before?.assigneeId ?? null, t?.assigneeId ?? null) };
+      return { who: { userId: s.userId, familyId: s.familyId }, actor: m.displayName, id: String(id), title: t?.title ?? "", to: assignmentRecipients(s.userId, before?.assigneeId ?? null, t?.assigneeId ?? null) };
     });
-    notifyLater(r.s, r.to, assignedPayload(r.actor, r.id, r.title));
+    notifyLater(r.who, r.to, assignedPayload(r.actor, r.id, r.title));
   } catch (e) {
     if (e instanceof ValidationError) return { error: e.message };
     throw e;

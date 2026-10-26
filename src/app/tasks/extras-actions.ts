@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import {
   addChecklistItem, addComment, deleteChecklistItem, deleteComment, moveChecklistItem, renameChecklistItem, setChecklistItemDone,
 } from "@/lib/data/task-extras";
+import { cleanComment } from "@/lib/checklist";
 import { getTask } from "@/lib/data/tasks";
 import { commentPayload } from "@/lib/push/payload";
 import { commentRecipients } from "@/lib/push/recipients";
@@ -20,7 +21,7 @@ export async function extrasAction(prev: ExtrasState, form: FormData): Promise<E
       if (op === "add-comment") {
         await addComment(s, task, form.get("body"));
         const t = await getTask(s, task);
-        return t ? { s, to: commentRecipients(s.userId, t), payload: commentPayload(m.displayName, t.id, t.title, String(form.get("body")).trim()) } : null;
+        return t ? { who: { userId: s.userId, familyId: s.familyId }, to: commentRecipients(s.userId, t), payload: commentPayload(m.displayName, t.id, t.title, cleanComment(form.get("body"))) } : null;
       }
       switch (op) {
         case "add-item": return void (await addChecklistItem(s, task, form.get("title")));
@@ -33,7 +34,7 @@ export async function extrasAction(prev: ExtrasState, form: FormData): Promise<E
         default: throw new ValidationError("Unknown action.");
       }
     });
-    if (push) notifyLater(push.s, push.to, push.payload);
+    if (push) notifyLater(push.who, push.to, push.payload);
   } catch (e) {
     if (e instanceof ValidationError) return { error: e.message, ok: prev.ok };
     throw e;
