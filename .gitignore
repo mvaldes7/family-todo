@@ -43,6 +43,3 @@ next-env.d.ts
 # allow committing the env template (names only, no values)
 !.env.example
 
-
-# allow committing the env template (names only, no values)
-!.env.example
