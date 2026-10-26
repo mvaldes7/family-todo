@@ -1,7 +1,7 @@
 // Every family-data query runs inside withUser(): one transaction with app.user_id set,
 // on a connection that must belong to the restricted app_rw role (RLS enforced).
 export type Queryable = {
-  query: (text: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }>;
+  query: (text: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[]; rowCount?: number | null }>;
 };
 
 export class OwnerConnectionError extends Error {}

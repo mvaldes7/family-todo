@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { listMembers } from "@/lib/family";
 import { getAppState } from "@/lib/server/app-state";
-import { runAsUser } from "@/lib/server/db";
+import { withSessionUser } from "@/lib/server/data";
 import { Notice } from "../notice";
 import { InviteButton } from "./invite-button";
 
@@ -19,7 +19,7 @@ export default async function FamilyPage() {
       </>
     );
   }
-  const members = await runAsUser(s.user.id, listMembers);
+  const members = await withSessionUser(listMembers);
   return (
     <>
       <header className="hdr"><h1>{s.membership.familyName}</h1><p className="sub">{members.length} member{members.length === 1 ? "" : "s"}</p></header>

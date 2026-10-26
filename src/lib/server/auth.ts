@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { headers } from "next/headers";
 import { nextCookies } from "better-auth/next-js";
 import { authBaseUrl, isAuthConfigured } from "../config.ts";
@@ -22,9 +23,10 @@ export function getAuth(): Auth | null {
 
 export type SessionUser = { id: string; name: string; email: string };
 
-export async function getSessionUser(): Promise<SessionUser | null> {
+/** Deduped per request (React cache). */
+export const getSessionUser = cache(async function getSessionUser(): Promise<SessionUser | null> {
   const a = getAuth();
   if (!a) return null;
   const s = await a.api.getSession({ headers: await headers() });
   return s ? { id: s.user.id, name: s.user.name, email: s.user.email } : null;
-}
+});

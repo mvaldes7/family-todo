@@ -40,11 +40,11 @@ const asUser = async (id, fn) => {
   try { await assertRestrictedRole(c); return await withUser(c, id, fn); } finally { c.release(); }
 };
 
-let mike, wife, stranger, link;
+let mike, emma, stranger, link;
 
 test("Better Auth writes users/sessions through the app_rw connection", async () => {
   mike = await signIn("mike@signin.test", "Mike Valdes");
-  wife = await signIn("wife@signin.test", "Wife");
+  emma = await signIn("emma@signin.test", "Emma");
   stranger = await signIn("stranger@signin.test", "Stranger");
   const s = await auth.api.getSession({ headers: new Headers({ cookie: mike.cookie }) });
   assert.equal(s?.user.email, "mike@signin.test");
@@ -73,11 +73,11 @@ test("owner creates invite link; only the hash is stored", async () => {
   assert.ok(!JSON.stringify(rows).includes(link));
 });
 
-test("accept invite: wife joins, sees both members, non-owner can't mint invites", async () => {
-  await asUser(wife.user.id, (tx) => acceptInvite(tx, { token: link, displayName: "Wife", color: "#ec4f9a" }));
-  const members = await asUser(wife.user.id, listMembers);
-  assert.deepEqual(members.map((m) => [m.displayName, m.color, m.role]), [["Mike", "#3b7bf6", "owner"], ["Wife", "#ec4f9a", "member"]]);
-  await assert.rejects(asUser(wife.user.id, createInvite), /Only the family owner/);
+test("accept invite: emma joins, sees both members, non-owner can't mint invites", async () => {
+  await asUser(emma.user.id, (tx) => acceptInvite(tx, { token: link, displayName: "Emma", color: "#ec4f9a" }));
+  const members = await asUser(emma.user.id, listMembers);
+  assert.deepEqual(members.map((m) => [m.displayName, m.color, m.role]), [["Mike", "#3b7bf6", "owner"], ["Emma", "#ec4f9a", "member"]]);
+  await assert.rejects(asUser(emma.user.id, createInvite), /Only the family owner/);
 });
 
 test("used, bogus, and cross-family access fail", async () => {

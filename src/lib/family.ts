@@ -3,7 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { Queryable } from "../db/with-user.ts";
 import { cleanColor, cleanName, isPlausibleToken, ValidationError } from "./validate.ts";
 
-export type Membership = { familyId: string; familyName: string; displayName: string; color: string; role: "owner" | "member" };
+export type Membership = { familyId: string; familyName: string; timezone: string; displayName: string; color: string; role: "owner" | "member" };
 export type Member = { userId: string; displayName: string; color: string; role: string };
 
 export const hashToken = (token: string) => createHash("sha256").update(token, "utf8").digest("hex");
@@ -11,13 +11,13 @@ export const newInviteToken = () => randomBytes(32).toString("base64url");
 
 export async function getMembership(tx: Queryable): Promise<Membership | null> {
   const { rows } = await tx.query(
-    `select m.family_id, f.name, m.display_name, m.color, m.role
+    `select m.family_id, f.name, f.timezone, m.display_name, m.color, m.role
        from family_members m join families f on f.id = m.family_id
       where m.user_id = app.current_user_id()`,
   );
   const r = rows[0];
   return r
-    ? { familyId: String(r.family_id), familyName: String(r.name), displayName: String(r.display_name), color: String(r.color), role: r.role as Membership["role"] }
+    ? { familyId: String(r.family_id), familyName: String(r.name), timezone: String(r.timezone), displayName: String(r.display_name), color: String(r.color), role: r.role as Membership["role"] }
     : null;
 }
 

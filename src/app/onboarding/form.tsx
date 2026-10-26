@@ -1,5 +1,6 @@
 "use client";
 import { useActionState } from "react";
+import { DEFAULT_COLORS } from "@/lib/validate";
 import { ColorPicker } from "../color-picker";
 import { createFamilyAction, type FormState } from "./actions";
 
@@ -9,7 +10,7 @@ export function OnboardingForm({ defaultName }: { defaultName: string }) {
     <form action={action} className="grp stack">
       <label>Family name<input name="familyName" defaultValue="Our Family" maxLength={40} required /></label>
       <label>Your name<input name="displayName" defaultValue={defaultName} maxLength={40} required /></label>
-      <ColorPicker defaultColor="#3b7bf6" />
+      <ColorPicker defaultColor={DEFAULT_COLORS.mike} />
       {state.error && <p className="err" role="alert">{state.error}</p>}
       <button className="btn primary" disabled={pending}>{pending ? "Creating…" : "Create family"}</button>
     </form>

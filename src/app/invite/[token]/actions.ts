@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { acceptInvite } from "@/lib/family";
 import { ValidationError } from "@/lib/validate";
 import { getSessionUser } from "@/lib/server/auth";
-import { runAsUser } from "@/lib/server/db";
+import { withSessionUser } from "@/lib/server/data";
 
 export type FormState = { error?: string };
 
@@ -12,7 +12,7 @@ export async function acceptInviteAction(_: FormState, form: FormData): Promise<
   const user = await getSessionUser();
   if (!user) redirect(`/sign-in?next=${encodeURIComponent(`/invite/${token}`)}`);
   try {
-    await runAsUser(user.id, (tx) => acceptInvite(tx, { token, displayName: form.get("displayName"), color: form.get("color") }));
+    await withSessionUser((tx) => acceptInvite(tx, { token, displayName: form.get("displayName"), color: form.get("color") }));
   } catch (e) {
     if (e instanceof ValidationError) return { error: e.message };
     throw e;

@@ -21,9 +21,9 @@ test("base URL: explicit, then Vercel branch URL, then deployment URL", () => {
   assert.equal(authBaseUrl({}), null);
 });
 
-test("defaults: Mike blue, wife pink", () => {
+test("defaults: Mike blue, Emma pink", () => {
   assert.equal(DEFAULT_COLORS.mike, "#3b7bf6");
-  assert.equal(DEFAULT_COLORS.wife, "#ec4f9a");
+  assert.equal(DEFAULT_COLORS.emma, "#ec4f9a");
 });
 
 test("validators", () => {

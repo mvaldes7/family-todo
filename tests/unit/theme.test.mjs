@@ -4,7 +4,7 @@ import { theme, tabs } from "../../src/lib/theme.ts";
 
 test("person colors match the approved mockup colors", () => {
   assert.equal(theme.mike, "#3b7bf6");
-  assert.equal(theme.wife, "#ec4f9a");
+  assert.equal(theme.emma, "#ec4f9a");
 });
 
 test("tab bar has the five mockup tabs in order", () => {

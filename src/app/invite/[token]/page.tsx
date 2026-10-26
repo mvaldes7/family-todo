@@ -19,7 +19,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
       {s.kind === "ready" && <Notice title="Already in a family">You&apos;re already a member of {s.membership.familyName}.</Notice>}
       {s.kind === "no-family" &&
         (isPlausibleToken(token) ? (
-          <AcceptForm token={token} defaultName={s.user.name.split(" ")[0] || ""} />
+          <AcceptForm token={token} defaultName={s.user.name.split(" ")[0] || "Emma"} />
         ) : (
           <Notice title="Invite not valid">This invite link is invalid, used, or expired.</Notice>
         ))}
