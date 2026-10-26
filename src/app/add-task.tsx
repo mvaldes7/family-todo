@@ -1,5 +1,6 @@
 "use client";
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
+import { CUSTOM_UNITS, REPEAT_OPTIONS } from "@/lib/recurrence";
 import { addTaskAction, type AddTaskState } from "./tasks/actions";
 
 type Opt = { id: string; label: string; color?: string };
@@ -8,6 +9,7 @@ export function AddTask({ lists, members, me, defaultListId }: { lists: Opt[]; m
   const dlg = useRef<HTMLDialogElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const [state, action, pending] = useActionState<AddTaskState, FormData>(addTaskAction, {});
+  const [repeat, setRepeat] = useState("none");
   useEffect(() => {
     if (state.ok) {
       formRef.current?.reset();
@@ -18,7 +20,7 @@ export function AddTask({ lists, members, me, defaultListId }: { lists: Opt[]; m
     <>
       <button type="button" className="fab" aria-label="Add task" onClick={() => dlg.current?.showModal()}>+</button>
       <dialog ref={dlg} className="sheet" aria-label="New task" onClick={(e) => e.target === dlg.current && dlg.current?.close()}>
-        <form ref={formRef} action={action} className="stack">
+        <form ref={formRef} action={action} className="stack" onReset={() => setRepeat("none")}>
           <div className="sheet-hd">
             <button type="button" className="link" onClick={() => dlg.current?.close()}>Cancel</button>
             <b>New task</b>
@@ -46,6 +48,22 @@ export function AddTask({ lists, members, me, defaultListId }: { lists: Opt[]; m
             <label>Due date<input type="date" name="dueDate" /></label>
             <label>Time<input type="time" name="dueTime" /></label>
           </div>
+          <label>
+            Repeat
+            <select name="repeat" defaultValue="none" onChange={(e) => setRepeat(e.target.value)}>
+              {REPEAT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+          </label>
+          {repeat === "custom" && (
+            <div className="row2">
+              <label>Every<input type="number" name="repeatEvery" min={1} max={99} defaultValue={1} inputMode="numeric" /></label>
+              <label>Unit
+                <select name="repeatUnit" defaultValue="week">
+                  {CUSTOM_UNITS.map((u) => <option key={u.value} value={u.value}>{u.label}</option>)}
+                </select>
+              </label>
+            </div>
+          )}
           <label className="toggle">
             <input type="checkbox" name="important" /> <span>Important</span>
           </label>
