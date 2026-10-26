@@ -43,6 +43,13 @@
       "when": 1792995458977,
       "tag": "0005_activity_events",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1792998878345,
+      "tag": "0006_family_management",
+      "breakpoints": true
     }
   ]
 }
