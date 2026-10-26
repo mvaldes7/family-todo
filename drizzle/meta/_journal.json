@@ -22,6 +22,13 @@
       "when": 1792984320114,
       "tag": "0002_lists_tasks",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1792991591502,
+      "tag": "0003_recurrence",
+      "breakpoints": true
     }
   ]
 }
