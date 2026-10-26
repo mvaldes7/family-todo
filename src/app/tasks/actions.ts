@@ -12,7 +12,7 @@ export async function addTaskAction(prev: AddTaskState, form: FormData): Promise
     await withFamily((s) =>
       createTask(s, {
         title: form.get("title"), listId: form.get("listId"), assignee: form.get("assignee"),
-        dueDate: form.get("dueDate"), dueTime: form.get("dueTime"), important: form.get("important"),
+        dueDate: form.get("dueDate"), dueTime: form.get("dueTime"), important: form.get("important"), urgent: form.get("urgent"),
         repeat: form.get("repeat"), repeatEvery: form.get("repeatEvery"), repeatUnit: form.get("repeatUnit"),
       }),
     );
@@ -33,7 +33,7 @@ export type SaveTaskState = { error?: string };
 
 const fields = (form: FormData) => ({
   title: form.get("title"), notes: form.get("notes"), listId: form.get("listId"), assignee: form.get("assignee"),
-  color: form.get("color"), dueDate: form.get("dueDate"), dueTime: form.get("dueTime"), important: form.get("important"),
+  color: form.get("color"), dueDate: form.get("dueDate"), dueTime: form.get("dueTime"), important: form.get("important"), urgent: form.get("urgent"),
   repeat: form.get("repeat"), repeatEvery: form.get("repeatEvery"), repeatUnit: form.get("repeatUnit"),
 });
 

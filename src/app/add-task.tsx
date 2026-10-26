@@ -67,6 +67,9 @@ export function AddTask({ lists, members, me, defaultListId }: { lists: Opt[]; m
           <label className="toggle">
             <input type="checkbox" name="important" /> <span>Important</span>
           </label>
+          <label className="toggle">
+            <input type="checkbox" name="urgent" /> <span>Urgent</span>
+          </label>
           {state.error ? <p className="err" role="alert">{state.error}</p> : null}
         </form>
       </dialog>

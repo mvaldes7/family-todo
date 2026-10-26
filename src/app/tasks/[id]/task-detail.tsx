@@ -8,7 +8,7 @@ import { completeTaskAction, deleteTaskAction, saveTaskAction, type SaveTaskStat
 type Opt = { id: string; label: string; color?: string };
 export type DetailTask = {
   id: string; title: string; notes: string; listId: string; assigneeId: string | null; color: string | null;
-  important: boolean; done: boolean; dueDate: string; dueTime: string; effectiveColor: string | null;
+  important: boolean; urgent: boolean; done: boolean; dueDate: string; dueTime: string; effectiveColor: string | null;
   repeat: string; repeatEvery: number; repeatUnit: "day" | "week" | "month";
 };
 
@@ -92,6 +92,10 @@ export function TaskDetail({ task, lists, members, from }: { task: DetailTask; l
           <label className="row">
             <span className="k">Important</span>
             <span className="v"><input type="checkbox" name="important" defaultChecked={task.important} className="switch" role="switch" /></span>
+          </label>
+          <label className="row">
+            <span className="k">Urgent</span>
+            <span className="v"><input type="checkbox" name="urgent" defaultChecked={task.urgent} className="switch" role="switch" /></span>
           </label>
         </section>
         <p className="sec">Notes</p>

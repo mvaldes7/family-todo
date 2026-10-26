@@ -7,7 +7,7 @@ import { cleanDue, cleanName, cleanOptionalColor, cleanText, isUuid, ValidationE
 
 export type Task = {
   id: string; listId: string; listName: string; listEmoji: string; title: string; notes: string | null;
-  assigneeId: string | null; color: string | null; dueAt: Date | null; important: boolean;
+  assigneeId: string | null; color: string | null; dueAt: Date | null; important: boolean; isUrgent: boolean;
   completedAt: Date | null; completedBy: string | null; createdBy: string;
   repeat: Repeat; nextTaskId: string | null;
   checklistDone: number; checklistTotal: number;
@@ -15,7 +15,7 @@ export type Task = {
 
 export type NewTask = {
   title: unknown; listId: unknown; assignee: unknown; dueDate?: unknown; dueTime?: unknown;
-  important?: unknown; notes?: unknown; color?: unknown;
+  important?: unknown; urgent?: unknown; notes?: unknown; color?: unknown;
   repeat?: unknown; repeatEvery?: unknown; repeatUnit?: unknown;
 };
 
@@ -26,7 +26,7 @@ const CHECKLIST_COUNTS = `(select count(*) filter (where c.done) from task_check
 const toTask = (r: Record<string, unknown>): Task => ({
   id: String(r.id), listId: String(r.list_id), listName: String(r.list_name), listEmoji: String(r.list_emoji),
   title: String(r.title), notes: (r.notes as string) ?? null, assigneeId: (r.assignee_id as string) ?? null,
-  color: (r.color as string) ?? null, dueAt: (r.due_at as Date) ?? null, important: Boolean(r.important),
+  color: (r.color as string) ?? null, dueAt: (r.due_at as Date) ?? null, important: Boolean(r.important), isUrgent: Boolean(r.is_urgent),
   completedAt: (r.completed_at as Date) ?? null, completedBy: (r.completed_by as string) ?? null, createdBy: String(r.created_by),
   repeat: r.repeat_unit ? { unit: r.repeat_unit as RepeatUnit, every: Number(r.repeat_every) } : null,
   nextTaskId: (r.next_task_id as string) ?? null,
@@ -79,6 +79,9 @@ async function resolveAssignee(s: Scope, raw: unknown): Promise<string | null> {
   return String(raw);
 }
 
+/** Checkbox / boolean form value -> boolean. */
+const flag = (v: unknown) => v === true || v === "on" || v === "true";
+
 export async function createTask(s: Scope, input: NewTask): Promise<string> {
   const title = cleanName(input.title, "Title", 200);
   if (!isUuid(input.listId)) throw new ValidationError("Pick a list.");
@@ -88,14 +91,14 @@ export async function createTask(s: Scope, input: NewTask): Promise<string> {
   const due = cleanDue(input.dueDate, input.dueTime);
   const rep = cleanRepeat(input.repeat, input.repeatEvery, input.repeatUnit);
   const { rows } = await s.tx.query(
-    `insert into tasks (family_id, list_id, title, notes, assignee_id, color, due_at, important, sort, created_by, repeat_unit, repeat_every)
+    `insert into tasks (family_id, list_id, title, notes, assignee_id, color, due_at, important, sort, created_by, repeat_unit, repeat_every, is_urgent)
      values ($1, $2, $3, $4, $5, $6,
              $7::timestamp at time zone (select timezone from families where id = $1),
-             $8, coalesce((select max(sort) + 1 from tasks where family_id = $1 and list_id = $2), 0), $9, $10, $11)
+             $8, coalesce((select max(sort) + 1 from tasks where family_id = $1 and list_id = $2), 0), $9, $10, $11, $12)
      returning id`,
     [s.familyId, input.listId, title, cleanText(input.notes, "Notes", 2000), assignee, cleanOptionalColor(input.color),
-     due, input.important === true || input.important === "on" || input.important === "true", s.userId,
-     rep?.unit ?? null, rep?.every ?? 1],
+     due, flag(input.important), s.userId,
+     rep?.unit ?? null, rep?.every ?? 1, flag(input.urgent)],
   );
   const newId = String(rows[0].id);
   const { rows: ln } = await s.tx.query("select name from lists where family_id = $1 and id = $2", [s.familyId, input.listId]);
@@ -144,10 +147,10 @@ export async function setTaskDone(s: Scope, id: unknown, done: boolean): Promise
   const today = toLocalInputs(new Date(), tz).date || new Date().toISOString().slice(0, 10);
   const nextDate = nextDueDate(cur.date || null, { unit: t.repeat_unit as RepeatUnit, every: Number(t.repeat_every) }, today);
   const { rows: n } = await s.tx.query(
-    `insert into tasks (family_id, list_id, title, notes, assignee_id, color, due_at, important, sort, created_by, repeat_unit, repeat_every)
-     values ($1, $2, $3, $4, $5, $6, $7::timestamp at time zone $8, $9, $10, $11, $12, $13) returning id`,
+    `insert into tasks (family_id, list_id, title, notes, assignee_id, color, due_at, important, sort, created_by, repeat_unit, repeat_every, is_urgent)
+     values ($1, $2, $3, $4, $5, $6, $7::timestamp at time zone $8, $9, $10, $11, $12, $13, $14) returning id`,
     [s.familyId, t.list_id, t.title, t.notes, t.assignee_id, t.color, `${nextDate}T${cur.time || "23:59"}`, tz,
-     t.important, t.sort, s.userId, t.repeat_unit, t.repeat_every],
+     t.important, t.sort, s.userId, t.repeat_unit, t.repeat_every, Boolean(t.is_urgent)],
   );
   const nextId = String(n[0].id);
   // Carry the checklist over, all unchecked.
@@ -202,10 +205,10 @@ export async function updateTask(s: Scope, id: unknown, input: NewTask): Promise
   const r = await s.tx.query(
     `update tasks set title = $3, notes = $4, assignee_id = $5, color = $6, list_id = $7,
             due_at = $8::timestamp at time zone (select timezone from families where id = $1),
-            important = $9, repeat_unit = $10, repeat_every = $11, updated_at = now()
+            important = $9, repeat_unit = $10, repeat_every = $11, is_urgent = $12, updated_at = now()
       where id = $2 and family_id = $1`,
     [s.familyId, id, title, cleanText(input.notes, "Notes", 2000), assignee, cleanOptionalColor(input.color), input.listId, due,
-     input.important === true || input.important === "on" || input.important === "true", rep?.unit ?? null, rep?.every ?? 1],
+     flag(input.important), rep?.unit ?? null, rep?.every ?? 1, flag(input.urgent)],
   );
   if (!r.rowCount) throw new ValidationError("Task not found.");
   const from = (prev[0]?.assignee_id as string) ?? null;
