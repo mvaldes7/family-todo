@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, index, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, foreignKey, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 const ts = (name: string) => timestamp(name, { withTimezone: true });
 
@@ -105,4 +105,57 @@ export const invites = pgTable(
     usedAt: ts("used_at"),
   },
   (t) => [index("invites_family_id_idx").on(t.familyId)],
+);
+
+// ---------- Lists & tasks (RLS enabled in migration 0002) ----------
+export const lists = pgTable(
+  "lists",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    familyId: uuid("family_id").notNull().references(() => families.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    emoji: text("emoji").notNull().default("📋"),
+    sort: integer("sort").notNull().default(0),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    // Target for tasks' composite FK, so a task's list is always in the task's family.
+    uniqueIndex("lists_family_id_id_key").on(t.familyId, t.id),
+    index("lists_family_sort_idx").on(t.familyId, t.sort),
+    check("lists_name_chk", sql`length(btrim(${t.name})) between 1 and 40`),
+    check("lists_emoji_chk", sql`length(${t.emoji}) between 1 and 16`),
+  ],
+);
+
+export const tasks = pgTable(
+  "tasks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    familyId: uuid("family_id").notNull().references(() => families.id, { onDelete: "cascade" }),
+    listId: uuid("list_id").notNull(),
+    title: text("title").notNull(),
+    notes: text("notes"),
+    // null = Together.
+    assigneeId: text("assignee_id"),
+    color: text("color"),
+    dueAt: ts("due_at"),
+    important: boolean("important").notNull().default(false),
+    completedAt: ts("completed_at"),
+    completedBy: text("completed_by").references(() => user.id, { onDelete: "set null" }),
+    sort: integer("sort").notNull().default(0),
+    createdBy: text("created_by").notNull().references(() => user.id),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({ name: "tasks_list_fk", columns: [t.familyId, t.listId], foreignColumns: [lists.familyId, lists.id] }).onDelete("cascade"),
+    // Migration narrows this to ON DELETE SET NULL (assignee_id) so family_id is kept.
+    foreignKey({ name: "tasks_assignee_fk", columns: [t.familyId, t.assigneeId], foreignColumns: [familyMembers.familyId, familyMembers.userId] }).onDelete("set null"),
+    index("tasks_family_list_idx").on(t.familyId, t.listId, t.sort),
+    index("tasks_family_assignee_idx").on(t.familyId, t.assigneeId),
+    check("tasks_title_chk", sql`length(btrim(${t.title})) between 1 and 200`),
+    check("tasks_notes_chk", sql`${t.notes} is null or length(${t.notes}) <= 2000`),
+    check("tasks_color_chk", sql`${t.color} is null or ${t.color} ~ '^#[0-9a-fA-F]{6}$'`),
+    check("tasks_completed_chk", sql`${t.completedBy} is null or ${t.completedAt} is not null`),
+  ],
 );

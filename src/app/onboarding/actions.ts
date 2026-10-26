@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { createFamily } from "@/lib/family";
 import { ValidationError } from "@/lib/validate";
 import { getSessionUser } from "@/lib/server/auth";
-import { runAsUser } from "@/lib/server/db";
+import { withSessionUser } from "@/lib/server/data";
 
 export type FormState = { error?: string };
 
@@ -11,7 +11,7 @@ export async function createFamilyAction(_: FormState, form: FormData): Promise<
   const user = await getSessionUser();
   if (!user) redirect("/sign-in?next=/onboarding");
   try {
-    await runAsUser(user.id, (tx) =>
+    await withSessionUser((tx) =>
       createFamily(tx, { familyName: form.get("familyName"), displayName: form.get("displayName"), color: form.get("color") }),
     );
   } catch (e) {
