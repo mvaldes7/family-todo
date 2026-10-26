@@ -1,0 +1,103 @@
+"use client";
+import { useActionState, useState } from "react";
+import { COLOR_CHOICES, colorName } from "@/lib/task-color";
+import { initial } from "@/lib/format";
+import { completeTaskAction, deleteTaskAction, saveTaskAction, type SaveTaskState } from "../actions";
+
+type Opt = { id: string; label: string; color?: string };
+export type DetailTask = {
+  id: string; title: string; notes: string; listId: string; assigneeId: string | null; color: string | null;
+  important: boolean; done: boolean; dueDate: string; dueTime: string; effectiveColor: string | null;
+};
+
+const swatch = (c: string | null) => (c ? { background: c } : undefined);
+
+export function TaskDetail({ task, lists, members, from }: { task: DetailTask; lists: Opt[]; members: Opt[]; from: string }) {
+  const [save, saveAction, saving] = useActionState<SaveTaskState, FormData>(saveTaskAction, {});
+  const [done, doneAction, toggling] = useActionState<SaveTaskState, FormData>(completeTaskAction, {});
+  const [del, delAction, deleting] = useActionState<SaveTaskState, FormData>(deleteTaskAction, {});
+  const [assignee, setAssignee] = useState(task.assigneeId ?? "together");
+  const [override, setOverride] = useState(task.color ?? "");
+  const memberColor = members.find((m) => m.id === assignee)?.color ?? null;
+  const shown = override || memberColor; // null = Together split
+  const busy = saving || toggling || deleting;
+  const error = save.error ?? done.error ?? del.error;
+  return (
+    <>
+      <form id="task-form" action={saveAction} className="detail">
+        <input type="hidden" name="id" value={task.id} />
+        <input type="hidden" name="from" value={from} />
+        <div className="detail-title">
+          <span className={task.done ? "ck done" : shown ? "ck" : "ck both"} style={!task.done && shown ? { borderColor: shown } : undefined} aria-hidden />
+          <textarea name="title" defaultValue={task.title} aria-label="Title" required maxLength={200} rows={2} className={task.done ? "strike" : undefined} />
+        </div>
+        <section className="card">
+          <label className="row">
+            <span className="k">Assignee</span>
+            <span className="v">
+              <span className={memberColor ? "av sm" : "av sm both"} style={swatch(memberColor)} aria-hidden>{memberColor ? initial(members.find((m) => m.id === assignee)!.label) : ""}</span>
+              <select name="assignee" value={assignee} onChange={(e) => setAssignee(e.target.value)}>
+                {members.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+                <option value="together">Together</option>
+              </select>
+            </span>
+          </label>
+          <label className="row">
+            <span className="k">Color</span>
+            <span className="v">
+              <span className={shown ? "dot" : "dot both"} style={swatch(shown)} aria-hidden />
+              <select name="color" value={override} onChange={(e) => setOverride(e.target.value)} aria-label="Color">
+                <option value="">{memberColor ? `${colorName(memberColor)} (default)` : "Together (default)"}</option>
+                {COLOR_CHOICES.map((c) => <option key={c} value={c}>{colorName(c)}</option>)}
+              </select>
+            </span>
+          </label>
+          <label className="row">
+            <span className="k">List</span>
+            <span className="v">
+              <select name="listId" defaultValue={task.listId}>
+                {lists.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
+              </select>
+            </span>
+          </label>
+          <div className="row">
+            <span className="k">Due</span>
+            <span className="v due-in">
+              <input type="date" name="dueDate" defaultValue={task.dueDate} aria-label="Due date" />
+              <input type="time" name="dueTime" defaultValue={task.dueTime} aria-label="Due time" />
+            </span>
+          </div>
+          <div className="row" aria-disabled="true">
+            <span className="k">Repeat</span>
+            <span className="v soon">Coming soon</span>
+          </div>
+          <label className="row">
+            <span className="k">Important</span>
+            <span className="v"><input type="checkbox" name="important" defaultChecked={task.important} className="switch" role="switch" /></span>
+          </label>
+        </section>
+        <p className="sec">Notes</p>
+        <section className="card">
+          <textarea name="notes" defaultValue={task.notes} aria-label="Notes" placeholder="Add notes" maxLength={2000} rows={3} className="notes" />
+        </section>
+        <div className="detail-actions">
+          <button type="submit" className="btn primary" disabled={busy}>{saving ? "Saving…" : "Save"}</button>
+        </div>
+      </form>
+      {error ? <p className="err detail-err" role="alert">{error}</p> : null}
+      <form action={doneAction} className="detail-actions">
+        <input type="hidden" name="id" value={task.id} />
+        <input type="hidden" name="from" value={from} />
+        <input type="hidden" name="done" value={task.done ? "false" : "true"} />
+        <button className={task.done ? "btn big undo" : "btn big complete"} disabled={busy}>
+          {task.done ? "Mark not done" : "✓ Mark complete"}
+        </button>
+      </form>
+      <form action={delAction} className="detail-actions" onSubmit={(e) => { if (!confirm(`Delete "${task.title}"?`)) e.preventDefault(); }}>
+        <input type="hidden" name="id" value={task.id} />
+        <input type="hidden" name="from" value={from} />
+        <button className="btn danger-link" disabled={busy}>Delete task</button>
+      </form>
+    </>
+  );
+}

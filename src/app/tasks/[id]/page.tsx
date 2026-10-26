@@ -1,0 +1,48 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getAppState } from "@/lib/server/app-state";
+import { withFamily } from "@/lib/server/data";
+import { getLists } from "@/lib/data/lists";
+import { getTask } from "@/lib/data/tasks";
+import { listMembers } from "@/lib/family";
+import { resolveColor, toLocalInputs } from "@/lib/task-color";
+import { safeNext } from "@/lib/validate";
+import { gate } from "../../gate";
+import { TaskDetail } from "./task-detail";
+
+export const dynamic = "force-dynamic";
+
+const BACK_LABELS: Record<string, string> = { "/": "Today", "/my-tasks": "My Tasks", "/lists": "Lists" };
+
+export default async function TaskPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ from?: string }> }) {
+  const { id } = await params;
+  const from = safeNext((await searchParams).from);
+  const s = await getAppState();
+  const blocked = gate(s, "Task", "");
+  if (blocked || s.kind !== "ready") return blocked;
+  const data = await withFamily(async (scope) => {
+    const task = await getTask(scope, id);
+    return task ? { task, lists: await getLists(scope), members: await listMembers(scope.tx) } : null;
+  });
+  if (!data) notFound();
+  const { task, lists, members } = data;
+  const colors = new Map(members.map((m) => [m.userId, m.color]));
+  const due = toLocalInputs(task.dueAt, s.membership.timezone);
+  const path = from.split("?")[0];
+  const backLabel = BACK_LABELS[path] ?? (path.startsWith("/lists/") ? `${task.listEmoji} ${task.listName}` : "Back");
+  return (
+    <>
+      <nav className="back"><Link href={from}>‹ {backLabel}</Link></nav>
+      <TaskDetail
+        from={from}
+        task={{
+          id: task.id, title: task.title, notes: task.notes ?? "", listId: task.listId, assigneeId: task.assigneeId,
+          color: task.color, important: task.important, done: Boolean(task.completedAt), dueDate: due.date, dueTime: due.time,
+          effectiveColor: resolveColor(task.color, task.assigneeId, colors),
+        }}
+        lists={lists.map((l) => ({ id: l.id, label: `${l.emoji} ${l.name}` }))}
+        members={members.map((m) => ({ id: m.userId, label: m.displayName, color: m.color }))}
+      />
+    </>
+  );
+}

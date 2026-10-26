@@ -149,3 +149,30 @@ test("My Tasks queries: open/done are scoped to the family; done newest first", 
   assert.ok(!(await scoped("ana", famA, (s) => getDoneTasks(s))).some((t) => t.title === "secret B"));
   assert.ok(!(await scoped("ana", famA, getOpenTasks)).some((t) => t.title === "secret B"));
 });
+
+test("detail screen: update/delete by id are confined to the caller's family", async () => {
+  const { getTask, updateTask, deleteTask } = await import("../../src/lib/data/tasks.ts");
+  const mine = await scoped("ana", famA, (s) => createTask(s, { title: "Detail me", listId: homeA, assignee: "together" }));
+  const theirs = (await owner.query("insert into tasks(family_id,list_id,title,created_by) values ($1,$2,'B only','cat') returning id", [famB, homeB])).rows[0].id;
+  const edit = { title: "Edited", notes: "n", listId: homeA, assignee: "ana", color: "#7b61ff", dueDate: "2026-10-27", dueTime: "20:00", important: "on" };
+  await scoped("ana", famA, (s) => updateTask(s, mine, edit));
+  const t = await scoped("ana", famA, (s) => getTask(s, mine));
+  assert.deepEqual([t.title, t.notes, t.assigneeId, t.color, t.important, t.dueAt.toISOString()], ["Edited", "n", "ana", "#7b61ff", true, "2026-10-28T03:00:00.000Z"]);
+  // Clearing override and due date.
+  await scoped("ana", famA, (s) => updateTask(s, mine, { ...edit, color: "", dueDate: "", dueTime: "", important: null }));
+  const t2 = await scoped("ana", famA, (s) => getTask(s, mine));
+  assert.deepEqual([t2.color, t2.dueAt, t2.important], [null, null, false]);
+  await assert.rejects(scoped("ana", famA, (s) => updateTask(s, mine, { ...edit, color: "red" })), ValidationError);
+  // Another family's task: invisible, not updatable, not deletable — own scope or forged scope.
+  assert.equal(await scoped("ana", famA, (s) => getTask(s, theirs)), null);
+  await assert.rejects(scoped("ana", famA, (s) => updateTask(s, theirs, edit)), /Task not found/);
+  await assert.rejects(scoped("ana", famA, (s) => deleteTask(s, theirs)), /Task not found/);
+  await assert.rejects(scoped("ana", famB, (s) => updateTask(s, theirs, { ...edit, listId: homeB, assignee: "together" })), /Task not found|Pick a list/); // RLS hides B's list too
+  await assert.rejects(scoped("ana", famB, (s) => deleteTask(s, theirs)), /Task not found/);
+  // Can't move own task into another family's list.
+  await assert.rejects(scoped("ana", famA, (s) => updateTask(s, mine, { ...edit, listId: homeB })), /Pick a list/);
+  const [b] = (await owner.query("select title from tasks where id=$1", [theirs])).rows;
+  assert.equal(b.title, "B only");
+  await scoped("ana", famA, (s) => deleteTask(s, mine));
+  assert.equal(await scoped("ana", famA, (s) => getTask(s, mine)), null);
+});

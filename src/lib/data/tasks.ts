@@ -112,3 +112,40 @@ export function groupByAssignee(tasks: Task[], members: { userId: string; displa
   }
   return groups.filter((g) => g.tasks.length);
 }
+
+export async function getTask(s: Scope, id: unknown): Promise<Task | null> {
+  if (!isUuid(id)) return null;
+  const { rows } = await s.tx.query(
+    `select t.*, l.name as list_name, l.emoji as list_emoji
+       from tasks t join lists l on l.id = t.list_id and l.family_id = t.family_id
+      where t.family_id = $1 and t.id = $2`,
+    [s.familyId, id],
+  );
+  return rows[0] ? toTask(rows[0]) : null;
+}
+
+/** Full edit from the detail screen. Completion is changed only via setTaskDone. */
+export async function updateTask(s: Scope, id: unknown, input: NewTask): Promise<void> {
+  if (!isUuid(id)) throw new ValidationError("Task not found.");
+  const title = cleanName(input.title, "Title", 200);
+  if (!isUuid(input.listId)) throw new ValidationError("Pick a list.");
+  const { rows: l } = await s.tx.query("select 1 from lists where family_id = $1 and id = $2", [s.familyId, input.listId]);
+  if (!l.length) throw new ValidationError("Pick a list.");
+  const assignee = await resolveAssignee(s, input.assignee);
+  const due = cleanDue(input.dueDate, input.dueTime);
+  const r = await s.tx.query(
+    `update tasks set title = $3, notes = $4, assignee_id = $5, color = $6, list_id = $7,
+            due_at = $8::timestamp at time zone (select timezone from families where id = $1),
+            important = $9, updated_at = now()
+      where id = $2 and family_id = $1`,
+    [s.familyId, id, title, cleanText(input.notes, "Notes", 2000), assignee, cleanOptionalColor(input.color), input.listId, due,
+     input.important === true || input.important === "on" || input.important === "true"],
+  );
+  if (!r.rowCount) throw new ValidationError("Task not found.");
+}
+
+export async function deleteTask(s: Scope, id: unknown): Promise<void> {
+  if (!isUuid(id)) throw new ValidationError("Task not found.");
+  const r = await s.tx.query("delete from tasks where id = $2 and family_id = $1", [s.familyId, id]);
+  if (!r.rowCount) throw new ValidationError("Task not found.");
+}
