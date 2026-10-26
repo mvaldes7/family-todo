@@ -8,6 +8,8 @@ import { AddTask } from "./add-task";
 import { gate } from "./gate";
 import { TaskRow } from "./task-row";
 import { rowProps } from "./task-view";
+import Link from "next/link";
+import { countsLine, safeTimeZone, todayView } from "@/lib/today-sections";
 
 export const dynamic = "force-dynamic";
 
@@ -15,35 +17,45 @@ export default async function TodayPage() {
   const s = await getAppState();
   const blocked = gate(s, "Today", "Your family's tasks for today", "/");
   if (blocked || s.kind !== "ready") return blocked;
-  const tz = s.membership.timezone;
+  const tz = safeTimeZone(s.membership.timezone);
   const { lists, tasks, members } = await withFamily(async (scope) => ({
     lists: await getLists(scope), tasks: await getTasks(scope), members: await listMembers(scope.tx),
   }));
-  const groups = groupByAssignee(tasks, members);
-  const done = tasks.filter((t) => t.completedAt).length;
   const now = new Date();
+  const v = todayView(tasks, now, tz);
+  const groups = groupByAssignee(v.due, members);
+  const colorOf = new Map(members.map((m) => [m.userId, m.color]));
+  const nothingDue = v.overdue + v.dueToday === 0;
   const date = new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "long", month: "short", day: "numeric" }).format(now);
   return (
     <>
       <header className="hdr">
         <p className="date">{date}</p>
         <h1>Today</h1>
-        <p className="sub">{tasks.length} tasks · {done} done</p>
+        <p className="sub">{countsLine(v)}</p>
       </header>
-      {groups.length === 0 ? (
-        <section className="grp"><p className="empty">Nothing to do yet. Tap + to add a task.</p></section>
-      ) : (
-        groups.map((g) => (
-          <section key={g.key} className="grp">
-            <div className="gh">
-              <span className={g.color ? "av" : "av both"} style={g.color ? { background: g.color } : undefined} aria-hidden>{g.color ? initial(g.label) : ""}</span>
-              {g.label}
-              <span className="c">{g.left} left</span>
+      {nothingDue ? (
+        <section className="grp today-empty">
+          <p className="empty">Nothing due today</p>
+          {v.peek.length ? (
+            <div className="peek" role="region" aria-label="Tomorrow">
+              <h2 className="sec">Tomorrow{v.tomorrowCount > v.peek.length ? <span className="sec-range"> · {v.peek.length} of {v.tomorrowCount}</span> : null}</h2>
+              {v.peek.map((t) => <TaskRow key={t.id} {...rowProps(t, tz, t.assigneeId ? colorOf.get(t.assigneeId) ?? null : null, now)} />)}
+              {v.tomorrowCount > v.peek.length ? <Link className="peek-more" href="/my-tasks?who=everyone&range=all">See all in My Tasks</Link> : null}
             </div>
-            {g.tasks.map((t) => <TaskRow key={t.id} {...rowProps(t, tz, g.color, now)} />)}
-          </section>
-        ))
-      )}
+          ) : null}
+        </section>
+      ) : null}
+      {groups.map((g) => (
+        <section key={g.key} className="grp">
+          <div className="gh">
+            <span className={g.color ? "av" : "av both"} style={g.color ? { background: g.color } : undefined} aria-hidden>{g.color ? initial(g.label) : ""}</span>
+            {g.label}
+            <span className="c">{g.left} left</span>
+          </div>
+          {g.tasks.map((t) => <TaskRow key={t.id} {...rowProps(t, tz, g.color, now)} />)}
+        </section>
+      ))}
       <AddTask
         lists={lists.map((l) => ({ id: l.id, label: `${l.emoji} ${l.name}` }))}
         members={members.map((m) => ({ id: m.userId, label: m.displayName, color: m.color }))}
