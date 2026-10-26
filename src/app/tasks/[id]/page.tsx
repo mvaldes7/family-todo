@@ -10,6 +10,10 @@ import { resolveColor, toLocalInputs } from "@/lib/task-color";
 import { safeNext } from "@/lib/validate";
 import { gate } from "../../gate";
 import { TaskDetail } from "./task-detail";
+import { TaskExtras } from "./task-extras";
+import { getChecklist, getComments } from "@/lib/data/task-extras";
+import { commentTime } from "@/lib/checklist";
+import { initial } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -23,10 +27,13 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
   if (blocked || s.kind !== "ready") return blocked;
   const data = await withFamily(async (scope) => {
     const task = await getTask(scope, id);
-    return task ? { task, lists: await getLists(scope), members: await listMembers(scope.tx) } : null;
+    return task ? {
+      task, lists: await getLists(scope), members: await listMembers(scope.tx),
+      items: await getChecklist(scope, task.id), comments: await getComments(scope, task.id),
+    } : null;
   });
   if (!data) notFound();
-  const { task, lists, members } = data;
+  const { task, lists, members, items, comments } = data;
   const colors = new Map(members.map((m) => [m.userId, m.color]));
   const due = toLocalInputs(task.dueAt, s.membership.timezone);
   const path = from.split("?")[0];
@@ -45,6 +52,16 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
         }}
         lists={lists.map((l) => ({ id: l.id, label: `${l.emoji} ${l.name}` }))}
         members={members.map((m) => ({ id: m.userId, label: m.displayName, color: m.color }))}
+      />
+      <TaskExtras
+        taskId={task.id}
+        items={items.map((i) => ({ id: i.id, title: i.title, done: i.done }))}
+        comments={comments.map((c) => {
+          const m = members.find((x) => x.userId === c.authorId);
+          const name = m?.displayName ?? "Former member";
+          return { id: c.id, author: name, authorColor: m?.color ?? null, initial: initial(name), body: c.body,
+            when: commentTime(c.createdAt, s.membership.timezone), mine: c.authorId === s.user.id };
+        })}
       />
     </>
   );
