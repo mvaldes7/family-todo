@@ -11,3 +11,8 @@ export const commentPayload = (actor: string, taskId: string, title: string, bod
 
 export const togetherDonePayload = (actor: string, taskId: string, title: string): PushPayload =>
   ({ title: `${actor} completed a Together task`, body: clip(title, 120), url: `/tasks/${taskId}` });
+
+/** Lock-screen privacy: generic text, no task title or comment; tapping still opens the task. */
+export const redactPayload = (p: PushPayload): PushPayload => ({ title: "Family To-Do", body: "You have a new update", url: p.url });
+
+export const payloadFor = (p: PushPayload, hideDetails: boolean): PushPayload => (hideDetails ? redactPayload(p) : p);
