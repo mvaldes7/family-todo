@@ -239,3 +239,28 @@ export const activityEvents = pgTable(
     check("activity_events_meta_chk", sql`jsonb_typeof(${t.meta}) = 'object' and pg_column_size(${t.meta}) <= 2048`),
   ],
 );
+
+// ---------- Web Push subscriptions (RLS enabled in migration 0008) ----------
+// One row per browser/device. A user only sees/inserts/deletes their own rows (RLS); senders read other
+// members' rows only through app.push_targets() (SECURITY DEFINER, same-family only).
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id").notNull(),
+    familyId: uuid("family_id").notNull().references(() => families.id, { onDelete: "cascade" }),
+    endpoint: text("endpoint").notNull().unique(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    userAgent: text("user_agent"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    // Leaving the family removes the member's subscriptions.
+    foreignKey({ name: "push_subscriptions_member_fk", columns: [t.familyId, t.userId], foreignColumns: [familyMembers.familyId, familyMembers.userId] }).onDelete("cascade"),
+    index("push_subscriptions_user_idx").on(t.userId),
+    check("push_subscriptions_endpoint_chk", sql`${t.endpoint} ~ '^https://' and length(${t.endpoint}) <= 2048`),
+    check("push_subscriptions_keys_chk", sql`length(${t.p256dh}) between 1 and 256 and length(${t.auth}) between 1 and 64`),
+    check("push_subscriptions_ua_chk", sql`${t.userAgent} is null or length(${t.userAgent}) <= 512`),
+  ],
+);
