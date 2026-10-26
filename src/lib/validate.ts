@@ -21,8 +21,28 @@ export function isPlausibleToken(raw: unknown): raw is string {
 }
 
 /** Only allow same-site relative redirects. */
+/**
+ * Post-sign-in / post-action redirect target: a same-origin relative path only (open-redirect guard).
+ * Must start with exactly one "/", no "//" anywhere, no backslashes, no control/whitespace chars,
+ * no scheme, max 512 chars, and must still resolve to our own origin.
+ */
 export function safeNext(raw: unknown, fallback = "/"): string {
-  return typeof raw === "string" && raw.startsWith("/") && !raw.startsWith("//") && !raw.includes("\\") ? raw : fallback;
+  if (typeof raw !== "string" || raw.length > 512) return fallback;
+  if (!raw.startsWith("/") || raw.includes("//") || raw.includes("\\") || /[\u0000-\u0020\u007f]/.test(raw)) return fallback;
+  if (/^\/[a-z][a-z0-9+.-]*:/i.test(raw)) return fallback;
+  try {
+    const u = new URL(raw, "https://app.invalid");
+    if (u.origin !== "https://app.invalid") return fallback;
+  } catch {
+    return fallback;
+  }
+  return raw;
+}
+
+/** "/sign-in" plus ?next= for deep links (omitted for "/" or anything unsafe). */
+export function signInHref(next?: unknown): string {
+  const n = safeNext(next, "/");
+  return n === "/" ? "/sign-in" : `/sign-in?next=${encodeURIComponent(n)}`;
 }
 
 /** 1-16 UTF-16 units, no letters/digits/whitespace (an emoji, possibly with modifiers). Empty -> fallback. */

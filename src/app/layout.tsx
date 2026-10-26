@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { TabBar } from "./tab-bar";
+import { isAuthConfigured } from "@/lib/config";
+import { getSessionUser } from "@/lib/server/auth";
 
 export const metadata: Metadata = {
   title: "Family To-Do",
@@ -13,12 +15,14 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#5b4cf0" };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  // Signed out (including /sign-in and 404s) -> no bottom nav. Session lookup is cached per request.
+  const signedIn = isAuthConfigured() && Boolean(await getSessionUser().catch(() => null));
   return (
     <html lang="en">
       <body>
         <main className="shell">{children}</main>
-        <TabBar />
+        <TabBar signedIn={signedIn} />
       </body>
     </html>
   );

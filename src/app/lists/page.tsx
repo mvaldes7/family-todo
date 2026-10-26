@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export default async function ListsPage() {
   const s = await getAppState();
-  const blocked = gate(s, "Lists", "Shared lists");
+  const blocked = gate(s, "Lists", "Shared lists", "/lists");
   if (blocked || s.kind !== "ready") return blocked;
   const { lists, members } = await withFamily(async (scope) => ({ lists: await getLists(scope), members: await listMembers(scope.tx) }));
   return (

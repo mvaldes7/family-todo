@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 export default async function ListPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const s = await getAppState();
-  const blocked = gate(s, "List", "");
+  const blocked = gate(s, "List", "", `/lists/${encodeURIComponent(id)}`);
   if (blocked || s.kind !== "ready") return blocked;
   const data = await withFamily(async (scope) => {
     const list = await getList(scope, id);
