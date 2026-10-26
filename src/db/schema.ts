@@ -253,6 +253,8 @@ export const pushSubscriptions = pgTable(
     p256dh: text("p256dh").notNull(),
     auth: text("auth").notNull(),
     userAgent: text("user_agent"),
+    // Migration 0009: per-device lock-screen privacy (generic title/body, no task details).
+    hideDetails: boolean("hide_details").notNull().default(false),
     createdAt: ts("created_at").notNull().defaultNow(),
   },
   (t) => [
