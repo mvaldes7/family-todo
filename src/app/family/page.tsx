@@ -2,8 +2,10 @@ import { redirect } from "next/navigation";
 import { listMembers } from "@/lib/family";
 import { getAppState } from "@/lib/server/app-state";
 import { withSessionUser } from "@/lib/server/data";
+import { vapidPublicKey } from "@/lib/server/push";
 import { Notice } from "../notice";
 import { InviteButton } from "./invite-button";
+import { PushToggle } from "./push-toggle";
 import { SignOutButton } from "./sign-out-button";
 import { ProfileForm, RemoveMember, RenameFamilyForm } from "./manage";
 
@@ -25,6 +27,7 @@ export default async function FamilyPage() {
   const members = await withSessionUser(listMembers);
   const me = s.membership;
   const isOwner = me.role === "owner";
+  const pushKey = vapidPublicKey();
   return (
     <>
       <header className="hdr"><h1>{me.familyName}</h1><p className="sub">{members.length} member{members.length === 1 ? "" : "s"}</p></header>
@@ -40,6 +43,7 @@ export default async function FamilyPage() {
       </section>
       <p className="sec">You</p>
       <section className="grp"><ProfileForm displayName={me.displayName} color={me.color} /></section>
+      {pushKey ? <section className="grp"><PushToggle publicKey={pushKey} /></section> : null}
       {isOwner ? (
         <>
           <p className="sec">Family</p>
