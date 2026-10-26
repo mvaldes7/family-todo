@@ -1,11 +1,14 @@
 :root {
   --accent: #5b4cf0; --bg: #f7f7fb; --ink: #1d1b2e; --muted: #8d8aa0; --line: #ebeaf2;
-  --done: #34c27a; --mike: #3b7bf6; --emma: #ec4f9a;
+  --done: #34c27a;
+  /* Bottom nav: 48px tap targets + 4px padding top and bottom (excl. safe area). */
+  --nav-h: 56px; --mike: #3b7bf6; --emma: #ec4f9a;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 16px); }
 html, body { background: var(--bg); color: var(--ink); }
 body { font-family: -apple-system, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
-.shell { max-width: 480px; margin: 0 auto; padding: env(safe-area-inset-top) 0 calc(96px + env(safe-area-inset-bottom)); min-height: 100dvh; }
+.shell { max-width: 480px; margin: 0 auto; padding: env(safe-area-inset-top) 0 calc(var(--nav-h) + 40px + env(safe-area-inset-bottom)); min-height: 100dvh; }
 .hdr { padding: 18px 20px 10px; }
 .hdr h1 { font-size: 30px; font-weight: 800; letter-spacing: -.5px; }
 .sub { color: #77748a; font-size: 14px; margin-top: 2px; }
@@ -158,3 +161,14 @@ body { font-family: -apple-system, "Inter", "Segoe UI", Roboto, Helvetica, Arial
 .ev-body p { margin: 0; overflow-wrap: anywhere; line-height: 1.35; }
 .ev-body a { color: inherit; text-decoration: none; }
 .ev-body .muted { font-size: 13px; }
+/* 360px QA fixes */
+.tabbar { min-height: calc(var(--nav-h) + env(safe-area-inset-bottom)); z-index: 10; }
+.tabbar a { white-space: nowrap; }
+.seg-in { display: block; padding: 0; background: none; min-width: 0; }
+.seg-in legend { float: none; display: block; padding: 0; }
+.seg-opts { display: flex; flex-wrap: wrap; gap: 4px; background: #ecebf3; border-radius: 14px; padding: 4px; }
+.stack .seg-opts label { flex: 1 1 auto; min-width: 0; }
+.seg-in span { padding: 9px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row2 > label { min-width: 0; }
+.row2 input[type=date], .row2 input[type=time] { width: 100%; min-width: 0; min-height: 46px; -webkit-appearance: none; appearance: none; }
+.detail-actions:last-of-type { padding-bottom: 16px; }
