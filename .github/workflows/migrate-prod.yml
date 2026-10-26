@@ -1,0 +1,40 @@
+name: Migrate prod
+
+# Manual, approval-gated production migrations. Needs:
+#  - GitHub environment "production" (deploys restricted to main). Required reviewers need GitHub Pro for private
+#    repos; until then the gate is: manual dispatch by Mike + typed confirmation + main-only.
+#  - environment secret DATABASE_URL_UNPOOLED = Neon main-branch direct (unpooled) owner connection string
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type "migrate production" to confirm'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: migrate-prod
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    if: github.ref == 'refs/heads/main' && inputs.confirm == 'migrate production'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: drizzle-kit migrate (production)
+        env:
+          DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
+        run: |
+          test -n "$DATABASE_URL_UNPOOLED" || { echo "DATABASE_URL_UNPOOLED secret missing in the production environment"; exit 1; }
+          pnpm db:migrate
