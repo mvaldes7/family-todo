@@ -34,6 +34,30 @@ export async function getTasks(s: Scope, opts: { listId?: string } = {}): Promis
   return rows.map(toTask);
 }
 
+/** Completed tasks, newest first (My Tasks "Done"). Capped; older history isn't shown. */
+export async function getDoneTasks(s: Scope, limit = 200): Promise<Task[]> {
+  const { rows } = await s.tx.query(
+    `select t.*, l.name as list_name, l.emoji as list_emoji
+       from tasks t join lists l on l.id = t.list_id and l.family_id = t.family_id
+      where t.family_id = $1 and t.completed_at is not null
+      order by t.completed_at desc limit $2`,
+    [s.familyId, Math.min(Math.max(1, Math.trunc(limit)), 500)],
+  );
+  return rows.map(toTask);
+}
+
+/** All open tasks (no 24h done window). */
+export async function getOpenTasks(s: Scope): Promise<Task[]> {
+  const { rows } = await s.tx.query(
+    `select t.*, l.name as list_name, l.emoji as list_emoji
+       from tasks t join lists l on l.id = t.list_id and l.family_id = t.family_id
+      where t.family_id = $1 and t.completed_at is null
+      order by t.due_at nulls last, t.sort, t.created_at`,
+    [s.familyId],
+  );
+  return rows.map(toTask);
+}
+
 /** "together" (or empty) -> null; otherwise must be a member of this family. */
 async function resolveAssignee(s: Scope, raw: unknown): Promise<string | null> {
   if (raw == null || raw === "" || raw === "together") return null;
