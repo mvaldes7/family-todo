@@ -67,12 +67,19 @@ body { font-family: -apple-system, "Inter", "Segoe UI", Roboto, Helvetica, Arial
 .stack label.toggle { flex-direction: row; align-items: center; gap: 10px; text-transform: none; letter-spacing: 0; font-size: 16px; color: var(--ink); font-weight: 600; }
 .toggle input { width: 20px; height: 20px; accent-color: var(--accent); }
 .sec { padding: 12px 22px 2px; font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; }
-.list-row { flex-wrap: wrap; }
-.list-link { display: flex; align-items: center; gap: 12px; flex: 1; color: inherit; text-decoration: none; min-height: 28px; }
-.list-link .emoji { font-size: 20px; width: 28px; text-align: center; }
-.edit summary { list-style: none; color: var(--accent); font-size: 14px; font-weight: 600; cursor: pointer; padding: 4px 0 4px 8px; }
-.edit summary::-webkit-details-marker { display: none; }
-.edit[open] { flex-basis: 100%; }
+.list-row { flex-wrap: nowrap; }
+.list-link { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; color: inherit; text-decoration: none; min-height: 28px; }
+.list-link .emoji { font-size: 20px; width: 28px; text-align: center; flex: none; }
+.list-link .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list-link .r { flex: none; }
+.edit-btn { flex: none; font-size: 14px; font-weight: 600; padding: 4px 0 4px 8px; }
+/* Edit mode: [emoji][name] on one line, actions on the next; fits 320px+. */
+.edit-form { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 8px; align-items: center; }
+.edit-form input:not([type=hidden]) { font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid #e2e0ec; border-radius: 12px; min-width: 0; width: 100%; }
+.edit-form .emoji-in { text-align: center; padding: 10px 4px; }
+.edit-actions { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; }
+.edit-actions .spacer { flex: 1; }
+.edit-form .err { grid-column: 1 / -1; }
 .inline-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 6px 0; }
 .inline-form input { font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid #e2e0ec; border-radius: 12px; flex: 1; min-width: 0; }
 .inline-form .emoji-in { flex: 0 0 56px; text-align: center; }
