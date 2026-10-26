@@ -9,6 +9,15 @@ const PRESETS: Record<string, Repeat> = {
   weekly: { unit: "week", every: 1 }, monthly: { unit: "month", every: 1 },
 };
 
+/** Select options shared by the add-task sheet and task detail (values understood by cleanRepeat). */
+export const REPEAT_OPTIONS: readonly { value: string; label: string }[] = [
+  { value: "none", label: "Never" }, { value: "daily", label: "Daily" }, { value: "weekdays", label: "Weekdays" },
+  { value: "weekly", label: "Weekly" }, { value: "monthly", label: "Monthly" }, { value: "custom", label: "Custom…" },
+];
+export const CUSTOM_UNITS: readonly { value: "day" | "week" | "month"; label: string }[] = [
+  { value: "day", label: "days" }, { value: "week", label: "weeks" }, { value: "month", label: "months" },
+];
+
 /** Form fields -> rule. repeat = none|daily|weekdays|weekly|monthly|custom; custom uses every (1-99) + unit (day|week|month). */
 export function cleanRepeat(repeat: unknown, every?: unknown, unit?: unknown): Repeat {
   const r = typeof repeat === "string" ? repeat : "";

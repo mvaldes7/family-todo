@@ -1,4 +1,5 @@
 "use client";
+import { CUSTOM_UNITS, REPEAT_OPTIONS } from "@/lib/recurrence";
 import { useActionState, useState } from "react";
 import { COLOR_CHOICES, colorName } from "@/lib/task-color";
 import { initial } from "@/lib/format";
@@ -73,12 +74,7 @@ export function TaskDetail({ task, lists, members, from }: { task: DetailTask; l
             <span className="k">Repeat</span>
             <span className="v">
               <select name="repeat" value={repeat} onChange={(e) => setRepeat(e.target.value)}>
-                <option value="none">Never</option>
-                <option value="daily">Daily</option>
-                <option value="weekdays">Weekdays</option>
-                <option value="weekly">Weekly</option>
-                <option value="monthly">Monthly</option>
-                <option value="custom">Custom…</option>
+                {REPEAT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
             </span>
           </label>
@@ -88,9 +84,7 @@ export function TaskDetail({ task, lists, members, from }: { task: DetailTask; l
               <span className="v due-in">
                 <input type="number" name="repeatEvery" min={1} max={99} defaultValue={task.repeatEvery} aria-label="Repeat every" className="num" />
                 <select name="repeatUnit" defaultValue={task.repeatUnit} aria-label="Repeat unit">
-                  <option value="day">days</option>
-                  <option value="week">weeks</option>
-                  <option value="month">months</option>
+                  {CUSTOM_UNITS.map((u) => <option key={u.value} value={u.value}>{u.label}</option>)}
                 </select>
               </span>
             </div>
