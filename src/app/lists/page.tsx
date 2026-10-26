@@ -1,11 +1,10 @@
-import Link from "next/link";
 import { getAppState } from "@/lib/server/app-state";
 import { withFamily } from "@/lib/server/data";
 import { getLists } from "@/lib/data/lists";
 import { listMembers } from "@/lib/family";
 import { AddTask } from "../add-task";
 import { gate } from "../gate";
-import { EditList, NewListForm } from "../list-forms";
+import { ListRow, NewListForm } from "../list-forms";
 
 export const dynamic = "force-dynamic";
 
@@ -22,14 +21,7 @@ export default async function ListsPage() {
       </header>
       <section className="grp">
         {lists.map((l) => (
-          <div key={l.id} className="t list-row">
-            <Link href={`/lists/${l.id}`} className="list-link">
-              <span className="emoji" aria-hidden>{l.emoji}</span>
-              <span>{l.name}</span>
-              <span className="r">{l.open} left</span>
-            </Link>
-            <EditList id={l.id} name={l.name} emoji={l.emoji} canDelete={lists.length > 1} />
-          </div>
+          <ListRow key={l.id} id={l.id} name={l.name} emoji={l.emoji} open={l.open} canDelete={lists.length > 1} />
         ))}
       </section>
       <p className="sec">New list</p>

@@ -1,5 +1,7 @@
 "use client";
-import { useActionState, useEffect, useRef } from "react";
+import Link from "next/link";
+import { useActionState, useEffect, useReducer, useRef } from "react";
+import { editReducer } from "./list-edit-state";
 import { createListAction, updateListAction, type ListState } from "./lists/actions";
 
 export function NewListForm() {
@@ -16,16 +18,35 @@ export function NewListForm() {
   );
 }
 
-export function EditList({ id, name, emoji, canDelete }: { id: string; name: string; emoji: string; canDelete: boolean }) {
+export type ListRowProps = { id: string; name: string; emoji: string; open: number; canDelete: boolean };
+
+/** A list row that swaps in place to an edit form; closes after a successful save, stays open on error. */
+export function ListRow({ id, name, emoji, open, canDelete }: ListRowProps) {
   const [state, action, pending] = useActionState<ListState, FormData>(updateListAction, {});
+  const [editing, dispatch] = useReducer(editReducer, false);
+  const lastOk = useRef(0);
+  useEffect(() => {
+    dispatch({ type: "result", state, prevOk: lastOk.current });
+    lastOk.current = state.ok ?? 0;
+  }, [state]);
+  if (!editing) {
+    return (
+      <div className="t list-row">
+        <Link href={`/lists/${id}`} className="list-link">
+          <span className="emoji" aria-hidden>{emoji}</span>
+          <span className="nm">{name}</span>
+          <span className="r">{open} left</span>
+        </Link>
+        <button type="button" className="link edit-btn" aria-label={`Edit ${name}`} onClick={() => dispatch({ type: "open" })}>Edit</button>
+      </div>
+    );
+  }
   return (
-    <details className="edit">
-      <summary aria-label={`Edit ${name}`}>Edit</summary>
-      <form action={action} className="inline-form">
-        <input type="hidden" name="id" value={id} />
-        <input name="emoji" aria-label="Emoji" defaultValue={emoji} className="emoji-in" maxLength={16} />
-        <input name="name" aria-label="List name" defaultValue={name} required maxLength={40} />
-        <button className="btn primary sm" name="intent" value="save" disabled={pending}>Save</button>
+    <form action={action} className="t edit-form" aria-label={`Edit ${name}`}>
+      <input type="hidden" name="id" value={id} />
+      <input name="emoji" aria-label="Emoji" defaultValue={emoji} className="emoji-in" maxLength={16} />
+      <input name="name" aria-label="List name" defaultValue={name} required maxLength={40} autoFocus />
+      <div className="edit-actions">
         {canDelete ? (
           <button
             className="btn danger sm"
@@ -35,8 +56,11 @@ export function EditList({ id, name, emoji, canDelete }: { id: string; name: str
             onClick={(e) => { if (!confirm(`Delete "${name}" and its tasks?`)) e.preventDefault(); }}
           >Delete</button>
         ) : null}
-        {state.error ? <p className="err" role="alert">{state.error}</p> : null}
-      </form>
-    </details>
+        <span className="spacer" />
+        <button type="button" className="link" onClick={() => dispatch({ type: "cancel" })} disabled={pending}>Cancel</button>
+        <button className="btn primary sm" name="intent" value="save" disabled={pending}>{pending ? "Saving…" : "Save"}</button>
+      </div>
+      {state.error ? <p className="err" role="alert">{state.error}</p> : null}
+    </form>
   );
 }
