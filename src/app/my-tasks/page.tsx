@@ -10,6 +10,7 @@ import { bucket, EVERYONE, forPerson, parseRange, RANGES, shortDay, type Range }
 import { AddTask } from "../add-task";
 import { gate } from "../gate";
 import { TaskRow } from "../task-row";
+import { safeTimeZone, sectionize, todoLine } from "@/lib/today-sections";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,7 @@ export default async function MyTasksPage({ searchParams }: { searchParams: SP }
   const q = new URLSearchParams(Object.entries(sp).filter(([k, v]) => (k === "who" || k === "range") && typeof v === "string") as [string, string][]).toString();
   const blocked = gate(s, "My Tasks", "Each person's tasks, plus Together", q ? `/my-tasks?${q}` : "/my-tasks");
   if (blocked || s.kind !== "ready") return blocked;
-  const tz = s.membership.timezone;
+  const tz = safeTimeZone(s.membership.timezone);
   const { open, done, members, lists } = await withFamily(async (scope) => ({
     open: await getOpenTasks(scope), done: await getDoneTasks(scope), members: await listMembers(scope.tx), lists: await getLists(scope),
   }));
@@ -29,6 +30,7 @@ export default async function MyTasksPage({ searchParams }: { searchParams: SP }
   const range = parseRange(sp.range);
   const now = new Date();
   const b = bucket(forPerson([...open, ...done], who), range, now, tz);
+  const sections = sectionize(b.todo, now, tz);
   const color = new Map(members.map((m) => [m.userId, m.color]));
   const href = (w: string, r: Range) => `/my-tasks?who=${encodeURIComponent(w)}&range=${r}`;
   const row = (t: Task) => {
@@ -41,7 +43,7 @@ export default async function MyTasksPage({ searchParams }: { searchParams: SP }
   };
   return (
     <>
-      <header className="hdr"><h1>My Tasks</h1></header>
+      <header className="hdr"><h1>My Tasks</h1><p className="sub">{todoLine(b.todo, now, tz)}{b.done.length ? ` · ${b.done.length} done` : ""}</p></header>
       <nav className="seg" aria-label="Person">
         {members.map((m) => (
           <Link key={m.userId} href={href(m.userId, range)} className={who === m.userId ? "on" : undefined} aria-current={who === m.userId ? "page" : undefined}>
@@ -55,8 +57,14 @@ export default async function MyTasksPage({ searchParams }: { searchParams: SP }
           <Link key={r.key} href={href(who, r.key)} className={range === r.key ? "chip on" : "chip"} aria-current={range === r.key ? "page" : undefined}>{r.label}</Link>
         ))}
       </nav>
-      <p className="sec">To do · {b.todo.length}</p>
-      <section className="grp">{b.todo.length ? b.todo.map(row) : <p className="empty">Nothing due{range === "all" ? "" : range === "today" ? " today" : " this week"}.</p>}</section>
+      {sections.length ? sections.map((sec) => (
+        <div key={sec.key} className={`day-sec day-${sec.key}`} role="region" aria-label={sec.label}>
+          <h2 className="sec">{sec.label} · {sec.tasks.length}{sec.range ? <span className="sec-range"> · {sec.range}</span> : null}</h2>
+          <section className="grp">{sec.tasks.map(row)}</section>
+        </div>
+      )) : (
+        <section className="grp"><p className="empty">Nothing due{range === "all" ? "" : range === "today" ? " today" : " this week"}.</p></section>
+      )}
       <p className="sec">Done · {b.done.length}</p>
       <section className="grp">{b.done.length ? b.done.map(row) : <p className="empty">Nothing done yet.</p>}</section>
       <AddTask
