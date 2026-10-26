@@ -3,6 +3,10 @@ import { revalidatePath } from "next/cache";
 import {
   addChecklistItem, addComment, deleteChecklistItem, deleteComment, moveChecklistItem, renameChecklistItem, setChecklistItemDone,
 } from "@/lib/data/task-extras";
+import { getTask } from "@/lib/data/tasks";
+import { commentPayload } from "@/lib/push/payload";
+import { commentRecipients } from "@/lib/push/recipients";
+import { notifyLater } from "@/lib/server/push";
 import { ValidationError } from "@/lib/validate";
 import { withFamily } from "@/lib/server/data";
 
@@ -12,7 +16,12 @@ export type ExtrasState = { error?: string; ok?: number };
 export async function extrasAction(prev: ExtrasState, form: FormData): Promise<ExtrasState> {
   const op = form.get("op"), id = form.get("id"), task = form.get("taskId");
   try {
-    await withFamily(async (s) => {
+    const push = await withFamily(async (s, m) => {
+      if (op === "add-comment") {
+        await addComment(s, task, form.get("body"));
+        const t = await getTask(s, task);
+        return t ? { s, to: commentRecipients(s.userId, t), payload: commentPayload(m.displayName, t.id, t.title, String(form.get("body")).trim()) } : null;
+      }
       switch (op) {
         case "add-item": return void (await addChecklistItem(s, task, form.get("title")));
         case "rename-item": return renameChecklistItem(s, id, form.get("title"));
@@ -20,11 +29,11 @@ export async function extrasAction(prev: ExtrasState, form: FormData): Promise<E
         case "up-item": return moveChecklistItem(s, id, -1);
         case "down-item": return moveChecklistItem(s, id, 1);
         case "delete-item": return deleteChecklistItem(s, id);
-        case "add-comment": return void (await addComment(s, task, form.get("body")));
         case "delete-comment": return deleteComment(s, id);
         default: throw new ValidationError("Unknown action.");
       }
     });
+    if (push) notifyLater(push.s, push.to, push.payload);
   } catch (e) {
     if (e instanceof ValidationError) return { error: e.message, ok: prev.ok };
     throw e;

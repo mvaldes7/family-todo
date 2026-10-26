@@ -1,21 +1,40 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createTask, deleteTask, setTaskDone, updateTask } from "@/lib/data/tasks";
+import { createTask, deleteTask, getTask, setTaskDone, updateTask } from "@/lib/data/tasks";
+import { listMembers } from "@/lib/family";
+import { assignedPayload, togetherDonePayload } from "@/lib/push/payload";
+import { assignmentRecipients, togetherCompletionRecipients } from "@/lib/push/recipients";
+import { notifyLater } from "@/lib/server/push";
 import { safeNext, ValidationError } from "@/lib/validate";
 import { withFamily } from "@/lib/server/data";
+
+/** Complete/reopen, then (after commit) push to the rest of the family if a Together task was completed. */
+async function setDoneAndNotify(id: unknown, done: boolean): Promise<void> {
+  const r = await withFamily(async (s, m) => {
+    const before = await getTask(s, id);
+    await setTaskDone(s, id, done);
+    if (!before) return null;
+    const members = before.assigneeId === null && done && !before.completedAt ? (await listMembers(s.tx)).map((x) => x.userId) : [];
+    return { s, actor: m.displayName, before, to: togetherCompletionRecipients(s.userId, before, done, members) };
+  });
+  if (r) notifyLater(r.s, r.to, togetherDonePayload(r.actor, r.before.id, r.before.title));
+}
 
 export type AddTaskState = { error?: string; ok?: number };
 
 export async function addTaskAction(prev: AddTaskState, form: FormData): Promise<AddTaskState> {
   try {
-    await withFamily((s) =>
-      createTask(s, {
+    const r = await withFamily(async (s, m) => {
+      const id = await createTask(s, {
         title: form.get("title"), listId: form.get("listId"), assignee: form.get("assignee"),
         dueDate: form.get("dueDate"), dueTime: form.get("dueTime"), important: form.get("important"), urgent: form.get("urgent"),
         repeat: form.get("repeat"), repeatEvery: form.get("repeatEvery"), repeatUnit: form.get("repeatUnit"),
-      }),
-    );
+      });
+      const t = await getTask(s, id);
+      return { s, actor: m.displayName, id, title: t?.title ?? "", to: assignmentRecipients(s.userId, null, t?.assigneeId ?? null) };
+    });
+    notifyLater(r.s, r.to, assignedPayload(r.actor, r.id, r.title));
   } catch (e) {
     if (e instanceof ValidationError) return { error: e.message };
     throw e;
@@ -25,7 +44,7 @@ export async function addTaskAction(prev: AddTaskState, form: FormData): Promise
 }
 
 export async function toggleTaskAction(id: string, done: boolean): Promise<void> {
-  await withFamily((s) => setTaskDone(s, id, done));
+  await setDoneAndNotify(id, done);
   revalidatePath("/", "layout");
 }
 
@@ -40,7 +59,14 @@ const fields = (form: FormData) => ({
 /** Detail screen Save: on success navigate back (the screen closes); on error stay with the message. */
 export async function saveTaskAction(_: SaveTaskState, form: FormData): Promise<SaveTaskState> {
   try {
-    await withFamily((s) => updateTask(s, form.get("id"), fields(form)));
+    const r = await withFamily(async (s, m) => {
+      const id = form.get("id");
+      const before = await getTask(s, id);
+      await updateTask(s, id, fields(form));
+      const t = await getTask(s, id);
+      return { s, actor: m.displayName, id: String(id), title: t?.title ?? "", to: assignmentRecipients(s.userId, before?.assigneeId ?? null, t?.assigneeId ?? null) };
+    });
+    notifyLater(r.s, r.to, assignedPayload(r.actor, r.id, r.title));
   } catch (e) {
     if (e instanceof ValidationError) return { error: e.message };
     throw e;
@@ -51,7 +77,7 @@ export async function saveTaskAction(_: SaveTaskState, form: FormData): Promise<
 
 export async function completeTaskAction(_: SaveTaskState, form: FormData): Promise<SaveTaskState> {
   try {
-    await withFamily((s) => setTaskDone(s, form.get("id"), form.get("done") === "true"));
+    await setDoneAndNotify(form.get("id"), form.get("done") === "true");
   } catch (e) {
     if (e instanceof ValidationError) return { error: e.message };
     throw e;
