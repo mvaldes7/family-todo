@@ -66,7 +66,11 @@ test("ranges: overdue in Today and This week; undated only in All; Done newest f
   const all = bucket(tasks, "all", now, tz);
   assert.deepEqual(ids(all.todo), ["overdue", "today", "thu", "next-mon", "undated"]);
   assert.equal(all.done.length, 4);
-  assert.equal(parseRange("bogus"), "week");
+  assert.equal(parseRange("bogus"), "all");
+  assert.equal(parseRange(undefined), "all");
+  assert.equal(parseRange("all"), "all");
+  assert.equal(parseRange("week"), "week");
+  assert.equal(parseRange(["today"]), "all");
   assert.equal(parseRange("today"), "today");
 });
 

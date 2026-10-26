@@ -9,7 +9,8 @@ export const EVERYONE = "everyone";
 
 type Datelike = { dueAt: Date | null; completedAt: Date | null; assigneeId: string | null };
 
-export const parseRange = (raw: unknown): Range => (raw === "today" || raw === "all" ? raw : "week");
+/** Default (no/unknown param) is All, so every section shows; ?range=today and ?range=week still work. */
+export const parseRange = (raw: unknown): Range => (raw === "today" || raw === "week" ? raw : "all");
 
 export function dayKey(d: Date, tz: string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);

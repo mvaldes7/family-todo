@@ -131,3 +131,13 @@ test("Tomorrow peek: Sunday rolls to Monday (next week), across DST and late at 
   const v4 = todayView([tk("sun-9am", "2026-11-01T09:00:00-08:00"), tk("mon", "2026-11-02T09:00:00-08:00")], SUN, LA);
   assert.deepEqual([ids(v4.due), v4.dueToday, v4.overdue, v4.peek], [["sun-9am"], 1, 0, []]);
 });
+
+test("My Tasks default (All) shows all six sections in order", async () => {
+  const { bucket, parseRange } = await import("../../src/lib/my-tasks.ts");
+  const tasks = [t(null), t("2026-11-19T23:59:00-08:00"), t("2026-11-03T09:00:00-08:00"), t("2026-10-29T09:00:00-07:00"),
+    t("2026-10-26T18:00:00-07:00"), t("2026-10-20T09:00:00-07:00")].map((x) => ({ ...x, assigneeId: null }));
+  const keys = (r) => sectionize(bucket(tasks, parseRange(r), MON, LA).todo, MON, LA).map((s) => s.key);
+  assert.deepEqual(keys(undefined), ["overdue", "today", "week", "next", "later", "none"]);
+  assert.deepEqual(keys("week"), ["overdue", "today", "week"]);
+  assert.deepEqual(keys("today"), ["overdue", "today"]);
+});
