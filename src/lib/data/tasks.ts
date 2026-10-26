@@ -9,6 +9,7 @@ export type Task = {
   assigneeId: string | null; color: string | null; dueAt: Date | null; important: boolean;
   completedAt: Date | null; completedBy: string | null; createdBy: string;
   repeat: Repeat; nextTaskId: string | null;
+  checklistDone: number; checklistTotal: number;
 };
 
 export type NewTask = {
@@ -17,6 +18,10 @@ export type NewTask = {
   repeat?: unknown; repeatEvery?: unknown; repeatUnit?: unknown;
 };
 
+// Checklist "x of y" for task rows (migration 0004).
+const CHECKLIST_COUNTS = `(select count(*) filter (where c.done) from task_checklist_items c where c.family_id = t.family_id and c.task_id = t.id) as checklist_done,
+       (select count(*) from task_checklist_items c where c.family_id = t.family_id and c.task_id = t.id) as checklist_total`;
+
 const toTask = (r: Record<string, unknown>): Task => ({
   id: String(r.id), listId: String(r.list_id), listName: String(r.list_name), listEmoji: String(r.list_emoji),
   title: String(r.title), notes: (r.notes as string) ?? null, assigneeId: (r.assignee_id as string) ?? null,
@@ -24,13 +29,14 @@ const toTask = (r: Record<string, unknown>): Task => ({
   completedAt: (r.completed_at as Date) ?? null, completedBy: (r.completed_by as string) ?? null, createdBy: String(r.created_by),
   repeat: r.repeat_unit ? { unit: r.repeat_unit as RepeatUnit, every: Number(r.repeat_every) } : null,
   nextTaskId: (r.next_task_id as string) ?? null,
+  checklistDone: Number(r.checklist_done ?? 0), checklistTotal: Number(r.checklist_total ?? 0),
 });
 
 /** Open tasks plus tasks completed in the last 24h (so check-offs stay visible). Optionally one list. */
 export async function getTasks(s: Scope, opts: { listId?: string } = {}): Promise<Task[]> {
   if (opts.listId !== undefined && !isUuid(opts.listId)) return [];
   const { rows } = await s.tx.query(
-    `select t.*, l.name as list_name, l.emoji as list_emoji
+    `select t.*, l.name as list_name, l.emoji as list_emoji, ${CHECKLIST_COUNTS}
        from tasks t join lists l on l.id = t.list_id and l.family_id = t.family_id
       where t.family_id = $1 and ($2::uuid is null or t.list_id = $2)
         and (t.completed_at is null or t.completed_at > now() - interval '24 hours')
@@ -43,7 +49,7 @@ export async function getTasks(s: Scope, opts: { listId?: string } = {}): Promis
 /** Completed tasks, newest first (My Tasks "Done"). Capped; older history isn't shown. */
 export async function getDoneTasks(s: Scope, limit = 200): Promise<Task[]> {
   const { rows } = await s.tx.query(
-    `select t.*, l.name as list_name, l.emoji as list_emoji
+    `select t.*, l.name as list_name, l.emoji as list_emoji, ${CHECKLIST_COUNTS}
        from tasks t join lists l on l.id = t.list_id and l.family_id = t.family_id
       where t.family_id = $1 and t.completed_at is not null
       order by t.completed_at desc limit $2`,
@@ -55,7 +61,7 @@ export async function getDoneTasks(s: Scope, limit = 200): Promise<Task[]> {
 /** All open tasks (no 24h done window). */
 export async function getOpenTasks(s: Scope): Promise<Task[]> {
   const { rows } = await s.tx.query(
-    `select t.*, l.name as list_name, l.emoji as list_emoji
+    `select t.*, l.name as list_name, l.emoji as list_emoji, ${CHECKLIST_COUNTS}
        from tasks t join lists l on l.id = t.list_id and l.family_id = t.family_id
       where t.family_id = $1 and t.completed_at is null
       order by t.due_at nulls last, t.sort, t.created_at`,
@@ -129,6 +135,12 @@ export async function setTaskDone(s: Scope, id: unknown, done: boolean): Promise
      t.important, t.sort, s.userId, t.repeat_unit, t.repeat_every],
   );
   const nextId = String(n[0].id);
+  // Carry the checklist over, all unchecked.
+  await s.tx.query(
+    `insert into task_checklist_items (family_id, task_id, title, sort)
+     select family_id, $3, title, sort from task_checklist_items where family_id = $1 and task_id = $2`,
+    [s.familyId, id, nextId],
+  );
   await s.tx.query("update tasks set next_task_id = $3 where id = $2 and family_id = $1", [s.familyId, id, nextId]);
   return nextId;
 }
@@ -153,7 +165,7 @@ export function groupByAssignee(tasks: Task[], members: { userId: string; displa
 export async function getTask(s: Scope, id: unknown): Promise<Task | null> {
   if (!isUuid(id)) return null;
   const { rows } = await s.tx.query(
-    `select t.*, l.name as list_name, l.emoji as list_emoji
+    `select t.*, l.name as list_name, l.emoji as list_emoji, ${CHECKLIST_COUNTS}
        from tasks t join lists l on l.id = t.list_id and l.family_id = t.family_id
       where t.family_id = $1 and t.id = $2`,
     [s.familyId, id],

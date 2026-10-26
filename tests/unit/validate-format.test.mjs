@@ -90,3 +90,19 @@ test("recurrence: cleanRepeat, presets, nextDueDate", async () => {
   assert.equal(nextDueDate("2027-12-15", { unit: "month", every: 1 }, T), "2028-01-15", "future due steps once, year rollover");
   assert.equal(nextDueDate(null, { unit: "day", every: 3 }, T), "2026-10-28", "no due date -> from today");
 });
+
+test("checklist/comment helpers", async () => {
+  const { cleanItemTitle, cleanComment, checklistLabel, moveItem, commentTime } = await import("../../src/lib/checklist.ts");
+  const { ValidationError } = await import("../../src/lib/validate.ts");
+  assert.equal(cleanItemTitle("  Buy   milk "), "Buy milk");
+  for (const bad of ["", "   ", null, 5, "x".repeat(201)]) assert.throws(() => cleanItemTitle(bad), ValidationError);
+  assert.equal(cleanComment(" On it!\nTomorrow "), "On it!\nTomorrow");
+  for (const bad of ["", " ", undefined, "x".repeat(501)]) assert.throws(() => cleanComment(bad), ValidationError);
+  assert.equal(checklistLabel(0, 0), null);
+  assert.equal(checklistLabel(2, 5), "☑ 2 of 5");
+  assert.deepEqual(moveItem(["a", "b", "c"], "b", -1), ["b", "a", "c"]);
+  assert.deepEqual(moveItem(["a", "b", "c"], "c", 1), ["a", "b", "c"]);
+  assert.deepEqual(moveItem(["a", "b", "c"], "a", -1), ["a", "b", "c"]);
+  assert.deepEqual(moveItem(["a", "b"], "zz", 1), ["a", "b"]);
+  assert.equal(commentTime(new Date("2026-10-26T04:41:00Z"), "America/Los_Angeles"), "Oct 25, 9:41 PM");
+});

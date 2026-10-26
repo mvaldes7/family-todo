@@ -168,3 +168,42 @@ export const tasks = pgTable(
     check("tasks_completed_chk", sql`${t.completedBy} is null or ${t.completedAt} is not null`),
   ],
 );
+
+// ---------- Checklist items & comments (RLS enabled in migration 0004) ----------
+export const taskChecklistItems = pgTable(
+  "task_checklist_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    familyId: uuid("family_id").notNull().references(() => families.id, { onDelete: "cascade" }),
+    taskId: uuid("task_id").notNull(),
+    title: text("title").notNull(),
+    done: boolean("done").notNull().default(false),
+    sort: integer("sort").notNull().default(0),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    // Same-family: the item's task must be in the item's family (uses tasks_family_id_id_key from 0003).
+    foreignKey({ name: "task_checklist_items_task_fk", columns: [t.familyId, t.taskId], foreignColumns: [tasks.familyId, tasks.id] }).onDelete("cascade"),
+    index("task_checklist_items_task_idx").on(t.taskId, t.sort),
+    check("task_checklist_items_title_chk", sql`length(btrim(${t.title})) between 1 and 200`),
+  ],
+);
+
+export const taskComments = pgTable(
+  "task_comments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    familyId: uuid("family_id").notNull().references(() => families.id, { onDelete: "cascade" }),
+    taskId: uuid("task_id").notNull(),
+    authorId: text("author_id").notNull(),
+    body: text("body").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({ name: "task_comments_task_fk", columns: [t.familyId, t.taskId], foreignColumns: [tasks.familyId, tasks.id] }).onDelete("cascade"),
+    // Author must be a member of the comment's family; leaving the family removes their comments.
+    foreignKey({ name: "task_comments_author_fk", columns: [t.familyId, t.authorId], foreignColumns: [familyMembers.familyId, familyMembers.userId] }).onDelete("cascade"),
+    index("task_comments_task_idx").on(t.taskId, t.createdAt),
+    check("task_comments_body_chk", sql`length(btrim(${t.body})) between 1 and 500`),
+  ],
+);
