@@ -1,4 +1,4 @@
-export const DEFAULT_COLORS = { mike: "#3b7bf6", wife: "#ec4f9a" } as const;
+export const DEFAULT_COLORS = { mike: "#3b7bf6", emma: "#ec4f9a" } as const;
 export const COLOR_CHOICES = ["#3b7bf6", "#ec4f9a", "#22a565", "#f5a524", "#7b61ff", "#e5484d"] as const;
 
 export class ValidationError extends Error {}

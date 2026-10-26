@@ -41,12 +41,12 @@ test("formatDue in the family's timezone", () => {
   assert.equal(formatDue(new Date("2026-10-30T16:00:00Z"), now, tz).text, "Due Fri 9:00 AM");
   assert.deepEqual(formatDue(new Date("2026-10-26T16:00:00Z"), now, tz), { text: "Overdue · yesterday", overdue: true });
   assert.equal(formatDue(new Date("2026-11-20T16:00:00Z"), now, tz).text, "Due Nov 20");
-  assert.equal(initial(" wife"), "W");
+  assert.equal(initial(" emma"), "E");
 });
 
 test("groupByAssignee: member order, then Together; counts open", () => {
   const t = (id, assigneeId, done = false) => ({ id, assigneeId, completedAt: done ? new Date() : null });
-  const members = [{ userId: "m", displayName: "Mike", color: "#3b7bf6" }, { userId: "w", displayName: "Wife", color: "#ec4f9a" }];
-  const g = groupByAssignee([t(1, null), t(2, "w"), t(3, "m", true), t(4, "m"), t(5, "gone")], members);
-  assert.deepEqual(g.map((x) => [x.label, x.tasks.map((y) => y.id), x.left]), [["Mike", [3, 4], 1], ["Wife", [2], 1], ["Together", [1, 5], 2]]);
+  const members = [{ userId: "m", displayName: "Mike", color: "#3b7bf6" }, { userId: "e", displayName: "Emma", color: "#ec4f9a" }];
+  const g = groupByAssignee([t(1, null), t(2, "e"), t(3, "m", true), t(4, "m"), t(5, "gone")], members);
+  assert.deepEqual(g.map((x) => [x.label, x.tasks.map((y) => y.id), x.left]), [["Mike", [3, 4], 1], ["Emma", [2], 1], ["Together", [1, 5], 2]]);
 });

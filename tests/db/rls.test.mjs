@@ -15,7 +15,7 @@ before(async () => {
   await owner.connect();
   // CI only: give app_rw a login. In Neon this is done out-of-band.
   await owner.query(`alter role app_rw login password '${APP_PW}'`);
-  for (const id of ["mike", "wife", "eve", "stranger"]) {
+  for (const id of ["mike", "emma", "eve", "stranger"]) {
     await owner.query(`insert into "user"(id, name, email) values ($1, $1, $1 || '@example.test') on conflict do nothing`, [id]);
   }
   const u = new URL(OWNER_URL);
@@ -80,10 +80,10 @@ test("invite link: single use, joins the family, then can't be reused", async ()
   await as("mike", (tx) => tx.query("insert into invites(family_id, token_hash, created_by) values ($1, $2, 'mike')", [famA, hash(token)]));
   const [inv] = await one(owner, "select expires_at - created_at as ttl from invites where token_hash = $1", [hash(token)]);
   assert.equal(inv.ttl.days, 7);
-  const joined = await as("wife", async (tx) => (await one(tx, "select app.accept_invite($1, 'Wife', '#ec4f9a') id", [token]))[0].id);
+  const joined = await as("emma", async (tx) => (await one(tx, "select app.accept_invite($1, 'Emma', '#ec4f9a') id", [token]))[0].id);
   assert.equal(joined, famA);
-  const wifeSees = await as("wife", (tx) => one(tx, "select user_id from family_members order by user_id"));
-  assert.deepEqual(wifeSees.map((r) => r.user_id), ["mike", "wife"]);
+  const emmaSees = await as("emma", (tx) => one(tx, "select user_id from family_members order by user_id"));
+  assert.deepEqual(emmaSees.map((r) => r.user_id), ["emma", "mike"]);
   await assert.rejects(as("stranger", (tx) => tx.query("select app.accept_invite($1, 'S', '#111111')", [token])), /invalid, used, or expired/);
   await assert.rejects(as("stranger", (tx) => tx.query("select app.accept_invite('nope', 'S', '#111111')")), /invalid, used, or expired/);
 });
@@ -95,8 +95,8 @@ test("expired invites are rejected", async () => {
 });
 
 test("members can only edit their own member row", async () => {
-  const r = await as("wife", (tx) => tx.query("update family_members set color = '#000000' where user_id = 'mike'"));
+  const r = await as("emma", (tx) => tx.query("update family_members set color = '#000000' where user_id = 'mike'"));
   assert.equal(r.rowCount, 0);
-  const ok = await as("wife", (tx) => tx.query("update family_members set display_name = 'W' where user_id = 'wife'"));
+  const ok = await as("emma", (tx) => tx.query("update family_members set display_name = 'Em' where user_id = 'emma'"));
   assert.equal(ok.rowCount, 1);
 });

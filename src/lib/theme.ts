@@ -6,7 +6,7 @@ export const theme = {
   muted: "#8d8aa0",
   done: "#34c27a",
   mike: "#3b7bf6",
-  wife: "#ec4f9a",
+  emma: "#ec4f9a",
   quadrant: { doNow: "#e5484d", schedule: "#f5a524", delegate: "#3b82f6", later: "#22a565" },
 } as const;
 
