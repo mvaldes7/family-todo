@@ -1,5 +1,6 @@
 // Tasks data access. Takes a Scope from withFamily(); never a raw connection.
 import type { Scope } from "./scope.ts";
+import { logEvent } from "./activity.ts";
 import { cleanRepeat, nextDueDate, type Repeat, type RepeatUnit } from "../recurrence.ts";
 import { toLocalInputs } from "../task-color.ts";
 import { cleanDue, cleanName, cleanOptionalColor, cleanText, isUuid, ValidationError } from "../validate.ts";
@@ -96,7 +97,10 @@ export async function createTask(s: Scope, input: NewTask): Promise<string> {
      due, input.important === true || input.important === "on" || input.important === "true", s.userId,
      rep?.unit ?? null, rep?.every ?? 1],
   );
-  return String(rows[0].id);
+  const newId = String(rows[0].id);
+  const { rows: ln } = await s.tx.query("select name from lists where family_id = $1 and id = $2", [s.familyId, input.listId]);
+  await logEvent(s, "task_created", { taskId: newId, taskTitle: title, meta: { list: String(ln[0]?.name ?? ""), to: assignee } });
+  return newId;
 }
 
 /**
@@ -106,8 +110,18 @@ export async function createTask(s: Scope, input: NewTask): Promise<string> {
 export async function setTaskDone(s: Scope, id: unknown, done: boolean): Promise<string | null> {
   if (!isUuid(id)) throw new ValidationError("Task not found.");
   if (!done) {
-    const r = await s.tx.query("update tasks set completed_at = null, completed_by = null, updated_at = now() where id = $2 and family_id = $1", [s.familyId, id]);
-    if (!r.rowCount) throw new ValidationError("Task not found.");
+    // Only the done -> open transition is logged; reopening an open task is a no-op.
+    const { rows: u } = await s.tx.query(
+      `update tasks set completed_at = null, completed_by = null, updated_at = now()
+        where id = $2 and family_id = $1 and completed_at is not null returning title`,
+      [s.familyId, id],
+    );
+    if (u.length) {
+      await logEvent(s, "task_uncompleted", { taskId: id, taskTitle: String(u[0].title) });
+      return null;
+    }
+    const { rows: ex } = await s.tx.query("select 1 from tasks where id = $2 and family_id = $1", [s.familyId, id]);
+    if (!ex.length) throw new ValidationError("Task not found.");
     return null;
   }
   // Only the open -> done transition (row-locked) may spawn; re-completing a done task is a no-op.
@@ -122,6 +136,7 @@ export async function setTaskDone(s: Scope, id: unknown, done: boolean): Promise
     return null;
   }
   const t = rows[0];
+  await logEvent(s, "task_completed", { taskId: id, taskTitle: String(t.title) });
   if (!t.repeat_unit || t.next_task_id) return null;
   const { rows: f } = await s.tx.query("select timezone from families where id = $1", [s.familyId]);
   const tz = String(f[0].timezone);
@@ -183,6 +198,7 @@ export async function updateTask(s: Scope, id: unknown, input: NewTask): Promise
   const assignee = await resolveAssignee(s, input.assignee);
   const due = cleanDue(input.dueDate, input.dueTime);
   const rep = cleanRepeat(input.repeat, input.repeatEvery, input.repeatUnit);
+  const { rows: prev } = await s.tx.query("select assignee_id from tasks where id = $2 and family_id = $1 for update", [s.familyId, id]);
   const r = await s.tx.query(
     `update tasks set title = $3, notes = $4, assignee_id = $5, color = $6, list_id = $7,
             due_at = $8::timestamp at time zone (select timezone from families where id = $1),
@@ -192,10 +208,16 @@ export async function updateTask(s: Scope, id: unknown, input: NewTask): Promise
      input.important === true || input.important === "on" || input.important === "true", rep?.unit ?? null, rep?.every ?? 1],
   );
   if (!r.rowCount) throw new ValidationError("Task not found.");
+  const from = (prev[0]?.assignee_id as string) ?? null;
+  if (from !== assignee) await logEvent(s, "task_reassigned", { taskId: id, taskTitle: title, meta: { from, to: assignee } });
 }
 
 export async function deleteTask(s: Scope, id: unknown): Promise<void> {
   if (!isUuid(id)) throw new ValidationError("Task not found.");
+  const { rows } = await s.tx.query("select title from tasks where id = $2 and family_id = $1", [s.familyId, id]);
+  if (!rows.length) throw new ValidationError("Task not found.");
+  // Logged first; the delete then nulls this event's task_id (FK SET NULL), keeping the title snapshot.
+  await logEvent(s, "task_deleted", { taskId: id, taskTitle: String(rows[0].title) });
   const r = await s.tx.query("delete from tasks where id = $2 and family_id = $1", [s.familyId, id]);
   if (!r.rowCount) throw new ValidationError("Task not found.");
 }

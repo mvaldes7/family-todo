@@ -1,6 +1,8 @@
 // Checklist items and comments for one task. Takes a Scope from withFamily(); never a raw connection.
 import type { Scope } from "./scope.ts";
 import { cleanComment, cleanItemTitle, moveItem } from "../checklist.ts";
+import { logEvent } from "./activity.ts";
+import { excerpt } from "../activity-text.ts";
 import { isUuid, ValidationError } from "../validate.ts";
 
 export type ChecklistItem = { id: string; title: string; done: boolean; sort: number };
@@ -43,7 +45,20 @@ async function updateItem(s: Scope, id: unknown, set: string, args: unknown[]): 
   if (!r.rowCount) throw new ValidationError("Item not found.");
 }
 
-export const setChecklistItemDone = (s: Scope, id: unknown, done: boolean) => updateItem(s, id, "done = $3", [done]);
+/** Check/uncheck. Only the unchecked -> checked transition is logged. */
+export async function setChecklistItemDone(s: Scope, id: unknown, done: boolean): Promise<void> {
+  if (!isUuid(id)) throw new ValidationError("Item not found.");
+  const { rows } = await s.tx.query(
+    `select c.task_id, c.title, c.done, t.title as task_title
+       from task_checklist_items c join tasks t on t.family_id = c.family_id and t.id = c.task_id
+      where c.family_id = $1 and c.id = $2 for update of c`,
+    [s.familyId, id],
+  );
+  if (!rows.length) throw new ValidationError("Item not found.");
+  const r = rows[0];
+  await s.tx.query("update task_checklist_items set done = $3 where family_id = $1 and id = $2", [s.familyId, id, done]);
+  if (done && !r.done) await logEvent(s, "checklist_checked", { taskId: String(r.task_id), taskTitle: String(r.task_title), meta: { item: String(r.title) } });
+}
 export const renameChecklistItem = (s: Scope, id: unknown, title: unknown) => updateItem(s, id, "title = $3", [cleanItemTitle(title)]);
 
 export async function deleteChecklistItem(s: Scope, id: unknown): Promise<void> {
@@ -78,6 +93,8 @@ export async function addComment(s: Scope, taskId: unknown, body: unknown): Prom
     "insert into task_comments (family_id, task_id, author_id, body) values ($1, $2, $3, $4) returning id",
     [s.familyId, t, s.userId, cleanComment(body)],
   );
+  const { rows: tt } = await s.tx.query("select title from tasks where family_id = $1 and id = $2", [s.familyId, t]);
+  await logEvent(s, "comment_posted", { taskId: t, taskTitle: String(tt[0].title), meta: { excerpt: excerpt(String(body)) } });
   return String(rows[0].id);
 }
 

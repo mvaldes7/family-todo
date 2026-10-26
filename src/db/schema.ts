@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, foreignKey, index, integer, pgTable, smallint, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, foreignKey, index, integer, jsonb, pgTable, smallint, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 const ts = (name: string) => timestamp(name, { withTimezone: true });
 
@@ -205,5 +205,35 @@ export const taskComments = pgTable(
     foreignKey({ name: "task_comments_author_fk", columns: [t.familyId, t.authorId], foreignColumns: [familyMembers.familyId, familyMembers.userId] }).onDelete("cascade"),
     index("task_comments_task_idx").on(t.taskId, t.createdAt),
     check("task_comments_body_chk", sql`length(btrim(${t.body})) between 1 and 500`),
+  ],
+);
+
+// ---------- Activity feed (RLS enabled in migration 0005) ----------
+export const ACTIVITY_TYPES = [
+  "task_created", "task_completed", "task_uncompleted", "task_reassigned", "task_deleted",
+  "list_created", "comment_posted", "checklist_checked",
+] as const;
+
+export const activityEvents = pgTable(
+  "activity_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    familyId: uuid("family_id").notNull().references(() => families.id, { onDelete: "cascade" }),
+    actorId: text("actor_id").notNull(),
+    type: text("type").notNull(),
+    // Kept when the task is deleted (FK sets only task_id to null); task_title is the snapshot shown then.
+    taskId: uuid("task_id"),
+    taskTitle: text("task_title"),
+    meta: jsonb("meta").notNull().default(sql`'{}'::jsonb`),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({ name: "activity_events_actor_fk", columns: [t.familyId, t.actorId], foreignColumns: [familyMembers.familyId, familyMembers.userId] }).onDelete("cascade"),
+    // Migration narrows this to ON DELETE SET NULL (task_id) so family_id is kept.
+    foreignKey({ name: "activity_events_task_fk", columns: [t.familyId, t.taskId], foreignColumns: [tasks.familyId, tasks.id] }).onDelete("set null"),
+    index("activity_events_family_created_idx").on(t.familyId, t.createdAt.desc(), t.id.desc()),
+    check("activity_events_type_chk", sql.raw(`type in (${ACTIVITY_TYPES.map((x) => `'${x}'`).join(",")})`)),
+    check("activity_events_title_chk", sql`${t.taskTitle} is null or length(${t.taskTitle}) <= 200`),
+    check("activity_events_meta_chk", sql`jsonb_typeof(${t.meta}) = 'object' and pg_column_size(${t.meta}) <= 2048`),
   ],
 );

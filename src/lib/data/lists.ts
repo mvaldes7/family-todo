@@ -1,4 +1,5 @@
 // Lists data access. Takes a Scope from withFamily(); never a raw connection.
+import { logEvent } from "./activity.ts";
 import type { Scope } from "./scope.ts";
 import { cleanEmoji, cleanName, isUuid, ValidationError } from "../validate.ts";
 
@@ -27,12 +28,14 @@ export async function getList(s: Scope, id: unknown): Promise<List | null> {
 }
 
 export async function createList(s: Scope, input: { name: unknown; emoji: unknown }): Promise<string> {
+  const name = cleanName(input.name, "List name"), emoji = cleanEmoji(input.emoji);
   const { rows } = await s.tx.query(
     `insert into lists (family_id, name, emoji, sort)
      values ($1, $2, $3, coalesce((select max(sort) + 1 from lists where family_id = $1), 0))
      returning id`,
-    [s.familyId, cleanName(input.name, "List name"), cleanEmoji(input.emoji)],
+    [s.familyId, name, emoji],
   );
+  await logEvent(s, "list_created", { meta: { name, emoji } });
   return String(rows[0].id);
 }
 

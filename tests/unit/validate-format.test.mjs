@@ -106,3 +106,29 @@ test("checklist/comment helpers", async () => {
   assert.deepEqual(moveItem(["a", "b"], "zz", 1), ["a", "b"]);
   assert.equal(commentTime(new Date("2026-10-26T04:41:00Z"), "America/Los_Angeles"), "Oct 25, 9:41 PM");
 });
+
+test("activity: wording, excerpt, cursor, day labels", async () => {
+  const { describeEvent, excerpt, dayLabel, timeLabel } = await import("../../src/lib/activity-text.ts");
+  const { parseCursor, makeCursor } = await import("../../src/lib/data/activity.ts");
+  const names = new Map([["m", "Mike"], ["e", "Emma"]]);
+  const d = (type, taskTitle, meta = {}) => describeEvent({ type, taskTitle, meta }, names);
+  assert.equal(d("task_created", "Trash", { list: "Home" }), "added “Trash” to Home");
+  assert.equal(d("task_completed", "Trash"), "completed “Trash”");
+  assert.equal(d("task_uncompleted", "Trash"), "marked “Trash” not done");
+  assert.equal(d("task_reassigned", "Trash", { from: "m", to: null }), "moved “Trash” from Mike to Together");
+  assert.equal(d("task_reassigned", "Trash", { from: "gone", to: "e" }), "moved “Trash” from a former member to Emma");
+  assert.equal(d("task_deleted", "Trash"), "deleted “Trash”");
+  assert.equal(d("list_created", null, { name: "Garden", emoji: "🌱" }), "created the list 🌱 Garden");
+  assert.equal(d("comment_posted", "Trash", { excerpt: "on it" }), "commented on “Trash”: “on it”");
+  assert.equal(d("checklist_checked", "Groceries", { item: "Milk" }), "checked off “Milk” in “Groceries”");
+  assert.equal(excerpt("  a\n\nb  "), "a b");
+  assert.equal(excerpt("x".repeat(100)).length, 80);
+  const e = { createdAt: new Date("2026-10-26T05:41:00.123Z"), id: "0b7c6f2e-1111-4222-8333-444455556666" };
+  assert.deepEqual(parseCursor(makeCursor(e)), { at: "2026-10-26T05:41:00.123Z", id: e.id });
+  for (const bad of [undefined, "", "x_y", "2026-10-26T05:41:00Z_notauuid", "'; drop table x;--_" + e.id]) assert.equal(parseCursor(bad), null);
+  const tz = "America/Los_Angeles", now = new Date("2026-10-26T06:00:00Z"); // Oct 25, 11 PM PDT
+  assert.equal(dayLabel(new Date("2026-10-26T05:00:00Z"), now, tz), "Today");
+  assert.equal(dayLabel(new Date("2026-10-25T05:00:00Z"), now, tz), "Yesterday");
+  assert.equal(dayLabel(new Date("2026-10-20T05:00:00Z"), now, tz), "Mon, Oct 19");
+  assert.equal(timeLabel(new Date("2026-10-26T04:41:00Z"), tz), "9:41 PM");
+});
