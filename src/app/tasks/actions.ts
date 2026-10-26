@@ -55,8 +55,9 @@ export async function completeTaskAction(_: SaveTaskState, form: FormData): Prom
     if (e instanceof ValidationError) return { error: e.message };
     throw e;
   }
+  // Stay on the detail page: revalidating refreshes it in place with the new state.
   revalidatePath("/", "layout");
-  redirect(safeNext(form.get("from")));
+  return {};
 }
 
 export async function deleteTaskAction(_: SaveTaskState, form: FormData): Promise<SaveTaskState> {
