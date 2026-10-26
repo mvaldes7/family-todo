@@ -24,9 +24,9 @@ export function TaskRow({ id, title, meta, overdue, done, ring, important }: Tas
       />
       <div className="tx">
         <div className={optimisticDone ? "strike" : undefined}>{title}</div>
-        {meta && !optimisticDone ? <div className={overdue ? "meta due" : "meta"}>{meta}</div> : null}
+        {meta ? <div className={optimisticDone ? "meta strike" : overdue ? "meta due" : "meta"}>{meta}</div> : null}
       </div>
-      {important && !optimisticDone ? <span className="r imp" aria-label="Important">!</span> : null}
+      {important && !optimisticDone ? <span className="r imp" role="img" aria-label="Important">⭐</span> : null}
     </div>
   );
 }

@@ -131,3 +131,21 @@ test("removing a member turns their tasks into Together tasks", async () => {
   const [{ family_id }] = (await owner.query("select family_id from tasks where id=$1", [sink.id])).rows;
   assert.equal(family_id, famA);
 });
+
+test("My Tasks queries: open/done are scoped to the family; done newest first", async () => {
+  const { getOpenTasks, getDoneTasks } = await import("../../src/lib/data/tasks.ts");
+  const a1 = await scoped("ana", famA, (s) => createTask(s, { title: "first", listId: homeA, assignee: "together" }));
+  const a2 = await scoped("ana", famA, (s) => createTask(s, { title: "second", listId: homeA, assignee: "ana" }));
+  await scoped("ana", famA, (s) => setTaskDone(s, a1, true));
+  await owner.query("update tasks set completed_at = now() - interval '3 days' where id = $1", [a1]);
+  await scoped("ana", famA, (s) => setTaskDone(s, a2, true));
+  const done = await scoped("ana", famA, (s) => getDoneTasks(s));
+  assert.deepEqual(done.slice(0, 2).map((t) => t.id), [a2, a1]); // includes >24h old, newest first
+  const open = await scoped("ana", famA, getOpenTasks);
+  assert.ok(open.every((t) => !t.completedAt));
+  await owner.query("update tasks set completed_at = now(), completed_by = 'cat' where family_id = $1", [famB]);
+  assert.deepEqual(await scoped("ana", famB, (s) => getDoneTasks(s)), []);
+  assert.ok((await scoped("ana", famA, (s) => getDoneTasks(s))).every((t) => t.id !== undefined && t.listId));
+  assert.ok(!(await scoped("ana", famA, (s) => getDoneTasks(s))).some((t) => t.title === "secret B"));
+  assert.ok(!(await scoped("ana", famA, getOpenTasks)).some((t) => t.title === "secret B"));
+});
