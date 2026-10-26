@@ -140,6 +140,8 @@ export const tasks = pgTable(
     color: text("color"),
     dueAt: ts("due_at"),
     important: boolean("important").notNull().default(false),
+    // Eisenhower matrix (migration 0007): urgent axis; the important axis is the existing `important`.
+    isUrgent: boolean("is_urgent").notNull().default(false),
     completedAt: ts("completed_at"),
     completedBy: text("completed_by").references(() => user.id, { onDelete: "set null" }),
     sort: integer("sort").notNull().default(0),

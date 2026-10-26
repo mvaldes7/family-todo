@@ -17,7 +17,7 @@ import { initial } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
-const BACK_LABELS: Record<string, string> = { "/": "Today", "/my-tasks": "My Tasks", "/lists": "Lists" };
+const BACK_LABELS: Record<string, string> = { "/": "Today", "/my-tasks": "My Tasks", "/lists": "Lists", "/matrix": "Matrix" };
 
 export default async function TaskPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ from?: string }> }) {
   const { id } = await params;
@@ -46,7 +46,7 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
         from={from}
         task={{
           id: task.id, title: task.title, notes: task.notes ?? "", listId: task.listId, assigneeId: task.assigneeId,
-          color: task.color, important: task.important, done: Boolean(task.completedAt), dueDate: due.date, dueTime: due.time,
+          color: task.color, important: task.important, urgent: task.isUrgent, done: Boolean(task.completedAt), dueDate: due.date, dueTime: due.time,
           repeat: repeatPreset(task.repeat), repeatEvery: task.repeat?.every ?? 2,
           repeatUnit: task.repeat && task.repeat.unit !== "weekday" ? task.repeat.unit : "day",
           effectiveColor: resolveColor(task.color, task.assigneeId, colors),
