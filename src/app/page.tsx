@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 export default async function TodayPage() {
   const s = await getAppState();
-  const blocked = gate(s, "Today", "Your family's tasks for today");
+  const blocked = gate(s, "Today", "Your family's tasks for today", "/");
   if (blocked || s.kind !== "ready") return blocked;
   const tz = s.membership.timezone;
   const { lists, tasks, members } = await withFamily(async (scope) => ({

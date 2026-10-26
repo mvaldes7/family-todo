@@ -17,9 +17,10 @@ type SP = Promise<{ who?: string; range?: string }>;
 
 export default async function MyTasksPage({ searchParams }: { searchParams: SP }) {
   const s = await getAppState();
-  const blocked = gate(s, "My Tasks", "Each person's tasks, plus Together");
-  if (blocked || s.kind !== "ready") return blocked;
   const sp = await searchParams;
+  const q = new URLSearchParams(Object.entries(sp).filter(([k, v]) => (k === "who" || k === "range") && typeof v === "string") as [string, string][]).toString();
+  const blocked = gate(s, "My Tasks", "Each person's tasks, plus Together", q ? `/my-tasks?${q}` : "/my-tasks");
+  if (blocked || s.kind !== "ready") return blocked;
   const tz = s.membership.timezone;
   const { open, done, members, lists } = await withFamily(async (scope) => ({
     open: await getOpenTasks(scope), done: await getDoneTasks(scope), members: await listMembers(scope.tx), lists: await getLists(scope),

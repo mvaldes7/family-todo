@@ -21,9 +21,10 @@ const BACK_LABELS: Record<string, string> = { "/": "Today", "/my-tasks": "My Tas
 
 export default async function TaskPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ from?: string }> }) {
   const { id } = await params;
-  const from = safeNext((await searchParams).from);
+  const rawFrom = (await searchParams).from;
+  const from = safeNext(rawFrom);
   const s = await getAppState();
-  const blocked = gate(s, "Task", "");
+  const blocked = gate(s, "Task", "", `/tasks/${encodeURIComponent(id)}${typeof rawFrom === "string" && safeNext(rawFrom, "") ? `?from=${encodeURIComponent(rawFrom)}` : ""}`);
   if (blocked || s.kind !== "ready") return blocked;
   const data = await withFamily(async (scope) => {
     const task = await getTask(scope, id);

@@ -1,11 +1,12 @@
 import { redirect } from "next/navigation";
 import type { AppState } from "@/lib/server/app-state";
+import { signInHref } from "@/lib/validate";
 import { Notice } from "./notice";
 import { Placeholder } from "./placeholder";
 
-/** Shared handling of non-ready states for family pages. Returns null when ready. */
-export function gate(s: AppState, title: string, sub: string) {
-  if (s.kind === "signed-out") redirect("/sign-in");
+/** Shared handling of non-ready states for family pages. Returns null when ready. here = this page's path (kept as ?next=). */
+export function gate(s: AppState, title: string, sub: string, here: string) {
+  if (s.kind === "signed-out") redirect(signInHref(here));
   if (s.kind === "no-family") redirect("/onboarding");
   if (s.kind === "not-configured") {
     return (
