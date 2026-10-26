@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { isAuthConfigured } from "../config.ts";
 import { getMembership, type Membership } from "../family.ts";
 import { getSessionUser, type SessionUser } from "./auth.ts";
@@ -12,7 +13,7 @@ export type AppState =
   | { kind: "ready"; user: SessionUser; membership: Membership };
 
 /** Never throws: an unmigrated or unreachable DB degrades to a message instead of a 500. */
-export async function getAppState(): Promise<AppState> {
+export const getAppState = cache(async function getAppState(): Promise<AppState> {
   if (!isAuthConfigured()) return { kind: "not-configured" };
   let user: SessionUser | null;
   try {
@@ -29,4 +30,4 @@ export async function getAppState(): Promise<AppState> {
     console.error("membership lookup failed", e);
     return { kind: "db-unavailable", user };
   }
-}
+});

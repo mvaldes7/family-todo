@@ -2,7 +2,8 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { TabBar } from "./tab-bar";
 import { isAuthConfigured } from "@/lib/config";
-import { getSessionUser } from "@/lib/server/auth";
+import { getAppState } from "@/lib/server/app-state";
+import { MeLink } from "./me-link";
 
 export const metadata: Metadata = {
   title: "Family To-Do",
@@ -17,11 +18,13 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, view
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   // Signed out (including /sign-in and 404s) -> no bottom nav. Session lookup is cached per request.
-  const signedIn = isAuthConfigured() && Boolean(await getSessionUser().catch(() => null));
+  const state = isAuthConfigured() ? await getAppState() : null;
+  const signedIn = Boolean(state && state.kind !== "signed-out" && state.kind !== "not-configured");
+  const me = state?.kind === "ready" ? state.membership : null;
   return (
     <html lang="en">
       <body>
-        <main className="shell">{children}</main>
+        <main className="shell">{me ? <MeLink name={me.displayName} color={me.color} /> : null}{children}</main>
         <TabBar signedIn={signedIn} />
       </body>
     </html>

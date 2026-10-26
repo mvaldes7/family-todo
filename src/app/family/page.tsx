@@ -5,6 +5,7 @@ import { withSessionUser } from "@/lib/server/data";
 import { Notice } from "../notice";
 import { InviteButton } from "./invite-button";
 import { SignOutButton } from "./sign-out-button";
+import { ProfileForm, RemoveMember, RenameFamilyForm } from "./manage";
 
 export const dynamic = "force-dynamic";
 
@@ -22,19 +23,30 @@ export default async function FamilyPage() {
     );
   }
   const members = await withSessionUser(listMembers);
+  const me = s.membership;
+  const isOwner = me.role === "owner";
   return (
     <>
-      <header className="hdr"><h1>{s.membership.familyName}</h1><p className="sub">{members.length} member{members.length === 1 ? "" : "s"}</p></header>
+      <header className="hdr"><h1>{me.familyName}</h1><p className="sub">{members.length} member{members.length === 1 ? "" : "s"}</p></header>
       <section className="grp">
         {members.map((m) => (
-          <div key={m.userId} className="t">
+          <div key={m.userId} className="t member-row">
             <span className="av" style={{ background: m.color }}>{m.displayName.slice(0, 1).toUpperCase()}</span>
-            {m.displayName}
+            <span className="tx">{m.displayName}{m.userId === s.user.id ? <span className="muted"> (you)</span> : null}</span>
             <span className="r">{m.role}</span>
+            {isOwner && m.userId !== s.user.id && m.role !== "owner" ? <RemoveMember userId={m.userId} name={m.displayName} /> : null}
           </div>
         ))}
       </section>
-      {s.membership.role === "owner" && <section className="grp"><InviteButton /></section>}
+      <p className="sec">You</p>
+      <section className="grp"><ProfileForm displayName={me.displayName} color={me.color} /></section>
+      {isOwner ? (
+        <>
+          <p className="sec">Family</p>
+          <section className="grp"><RenameFamilyForm name={me.familyName} /></section>
+          <section className="grp"><InviteButton /></section>
+        </>
+      ) : null}
       <div className="detail-actions"><SignOutButton /></div>
     </>
   );

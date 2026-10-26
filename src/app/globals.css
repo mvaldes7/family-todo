@@ -175,3 +175,15 @@ body { font-family: -apple-system, "Inter", "Segoe UI", Roboto, Helvetica, Arial
 /* Secondary action (Family: Sign out) */
 .btn.secondary { background: #ecebf3; color: var(--ink); }
 .btn.signout { min-height: 48px; height: 48px; font-size: 16px; width: 100%; }
+/* Family management */
+.shell { position: relative; }
+.me-link { position: absolute; top: calc(env(safe-area-inset-top) + 14px); right: 14px; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 50%; z-index: 4; }
+.me-link .av { width: 34px; height: 34px; font-size: 14px; box-shadow: 0 0 0 2px #fff, 0 1px 4px rgba(0,0,0,.15); }
+.hdr { padding-right: 64px; }
+.member-row { flex-wrap: wrap; }
+.tap { min-height: 44px; min-width: 44px; padding: 0 4px; }
+.danger-text { color: #e5484d; font-size: 15px; font-weight: 600; }
+.confirm-remove { flex-basis: 100%; display: flex; flex-direction: column; gap: 8px; padding: 4px 0 6px; }
+.confirm-remove p { font-size: 14.5px; }
+.confirm-remove .btn.sm { min-height: 44px; flex: 1; }
+.ok { color: #1f8a53; font-size: 14px; }
