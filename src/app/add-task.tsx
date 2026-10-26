@@ -33,12 +33,14 @@ export function AddTask({ lists, members, me, defaultListId }: { lists: Opt[]; m
           </label>
           <fieldset className="seg-in">
             <legend>Who</legend>
-            {[...members, { id: "together", label: "Together" }].map((m) => (
-              <label key={m.id}>
-                <input type="radio" name="assignee" value={m.id} defaultChecked={m.id === me} />
-                <span>{m.label}</span>
-              </label>
-            ))}
+            <div className="seg-opts">
+              {[...members, { id: "together", label: "Together" }].map((m) => (
+                <label key={m.id}>
+                  <input type="radio" name="assignee" value={m.id} defaultChecked={m.id === me} />
+                  <span>{m.label}</span>
+                </label>
+              ))}
+            </div>
           </fieldset>
           <div className="row2">
             <label>Due date<input type="date" name="dueDate" /></label>
