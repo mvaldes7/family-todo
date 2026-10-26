@@ -50,3 +50,21 @@ test("groupByAssignee: member order, then Together; counts open", () => {
   const g = groupByAssignee([t(1, null), t(2, "e"), t(3, "m", true), t(4, "m"), t(5, "gone")], members);
   assert.deepEqual(g.map((x) => [x.label, x.tasks.map((y) => y.id), x.left]), [["Mike", [3, 4], 1], ["Emma", [2], 1], ["Together", [1, 5], 2]]);
 });
+
+test("task color: override > assignee > Together(null); names; local due inputs", async () => {
+  const { resolveColor, colorName, toLocalInputs } = await import("../../src/lib/task-color.ts");
+  const m = new Map([["mike", "#3b7bf6"], ["emma", "#ec4f9a"]]);
+  assert.equal(resolveColor("#22A565", "mike", m), "#22a565");
+  assert.equal(resolveColor(null, "emma", m), "#ec4f9a");
+  assert.equal(resolveColor(null, null, m), null);
+  assert.equal(resolveColor(null, "gone", m), null);
+  assert.equal(colorName("#3b7bf6"), "Blue");
+  assert.equal(colorName("#123456"), "#123456");
+  assert.equal(colorName(null), "Together");
+  const tz = "America/Los_Angeles";
+  assert.deepEqual(toLocalInputs(new Date("2026-10-28T03:00:00Z"), tz), { date: "2026-10-27", time: "20:00" });
+  assert.deepEqual(toLocalInputs(new Date("2026-11-02T07:59:00Z"), tz), { date: "2026-11-01", time: "" }); // date-only, PST
+  assert.deepEqual(toLocalInputs(new Date("2026-03-08T08:30:00Z"), tz), { date: "2026-03-08", time: "00:30" });
+  assert.deepEqual(toLocalInputs(null, tz), { date: "", time: "" });
+  for (const bad of ["red", "#12345", "#gggggg", "#1234567", "javascript:"]) assert.throws(() => cleanOptionalColor(bad), ValidationError);
+});
