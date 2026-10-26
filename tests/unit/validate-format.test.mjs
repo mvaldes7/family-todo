@@ -68,3 +68,25 @@ test("task color: override > assignee > Together(null); names; local due inputs"
   assert.deepEqual(toLocalInputs(null, tz), { date: "", time: "" });
   for (const bad of ["red", "#12345", "#gggggg", "#1234567", "javascript:"]) assert.throws(() => cleanOptionalColor(bad), ValidationError);
 });
+
+test("recurrence: cleanRepeat, presets, nextDueDate", async () => {
+  const { cleanRepeat, repeatPreset, describeRepeat, nextDueDate } = await import("../../src/lib/recurrence.ts");
+  const { ValidationError } = await import("../../src/lib/validate.ts");
+  assert.equal(cleanRepeat("none"), null);
+  assert.equal(cleanRepeat(""), null);
+  assert.deepEqual(cleanRepeat("weekdays"), { unit: "weekday", every: 1 });
+  assert.deepEqual(cleanRepeat("custom", "3", "week"), { unit: "week", every: 3 });
+  for (const [r, e, u] of [["hourly"], ["custom", "0", "day"], ["custom", "100", "day"], ["custom", "2.5", "day"], ["custom", "2", "weekday"], ["custom", "2", "year"]])
+    assert.throws(() => cleanRepeat(r, e, u), ValidationError);
+  assert.equal(repeatPreset({ unit: "month", every: 1 }), "monthly");
+  assert.equal(repeatPreset({ unit: "day", every: 2 }), "custom");
+  assert.equal(describeRepeat({ unit: "week", every: 2 }), "Every 2 weeks");
+  const T = "2026-10-25"; // Sunday
+  assert.equal(nextDueDate("2026-10-25", { unit: "day", every: 1 }, T), "2026-10-26");
+  assert.equal(nextDueDate("2026-10-20", { unit: "day", every: 1 }, T), "2026-10-25", "overdue catches up to today, no backlog");
+  assert.equal(nextDueDate("2026-10-23", { unit: "weekday", every: 1 }, "2026-10-23"), "2026-10-26", "Fri -> Mon");
+  assert.equal(nextDueDate("2026-10-25", { unit: "week", every: 2 }, T), "2026-11-08");
+  assert.equal(nextDueDate("2026-01-31", { unit: "month", every: 1 }, "2026-01-31"), "2026-02-28", "clamped");
+  assert.equal(nextDueDate("2027-12-15", { unit: "month", every: 1 }, T), "2028-01-15", "future due steps once, year rollover");
+  assert.equal(nextDueDate(null, { unit: "day", every: 3 }, T), "2026-10-28", "no due date -> from today");
+});

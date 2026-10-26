@@ -5,6 +5,7 @@ import { withFamily } from "@/lib/server/data";
 import { getLists } from "@/lib/data/lists";
 import { getTask } from "@/lib/data/tasks";
 import { listMembers } from "@/lib/family";
+import { repeatPreset } from "@/lib/recurrence";
 import { resolveColor, toLocalInputs } from "@/lib/task-color";
 import { safeNext } from "@/lib/validate";
 import { gate } from "../../gate";
@@ -38,6 +39,8 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
         task={{
           id: task.id, title: task.title, notes: task.notes ?? "", listId: task.listId, assigneeId: task.assigneeId,
           color: task.color, important: task.important, done: Boolean(task.completedAt), dueDate: due.date, dueTime: due.time,
+          repeat: repeatPreset(task.repeat), repeatEvery: task.repeat?.every ?? 2,
+          repeatUnit: task.repeat && task.repeat.unit !== "weekday" ? task.repeat.unit : "day",
           effectiveColor: resolveColor(task.color, task.assigneeId, colors),
         }}
         lists={lists.map((l) => ({ id: l.id, label: `${l.emoji} ${l.name}` }))}

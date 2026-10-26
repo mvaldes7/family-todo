@@ -132,3 +132,4 @@ body { font-family: -apple-system, "Inter", "Segoe UI", Roboto, Helvetica, Arial
 .due-in { flex-wrap: nowrap; }
 .due-in input[type=date] { width: 8.6em; }
 .due-in input[type=time] { width: 7.4em; }
+.due-in input.num { width: 4.5em; }

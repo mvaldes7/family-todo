@@ -33,6 +33,7 @@ export type SaveTaskState = { error?: string };
 const fields = (form: FormData) => ({
   title: form.get("title"), notes: form.get("notes"), listId: form.get("listId"), assignee: form.get("assignee"),
   color: form.get("color"), dueDate: form.get("dueDate"), dueTime: form.get("dueTime"), important: form.get("important"),
+  repeat: form.get("repeat"), repeatEvery: form.get("repeatEvery"), repeatUnit: form.get("repeatUnit"),
 });
 
 /** Detail screen Save: on success navigate back (the screen closes); on error stay with the message. */

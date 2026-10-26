@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, foreignKey, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, foreignKey, index, integer, pgTable, smallint, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 const ts = (name: string) => timestamp(name, { withTimezone: true });
 
@@ -146,8 +146,15 @@ export const tasks = pgTable(
     createdBy: text("created_by").notNull().references(() => user.id),
     createdAt: ts("created_at").notNull().defaultNow(),
     updatedAt: ts("updated_at").notNull().defaultNow(),
+    // Recurrence (migration 0003). null unit = doesn't repeat.
+    repeatUnit: text("repeat_unit"),
+    repeatEvery: smallint("repeat_every").notNull().default(1),
+    // Occurrence created when this one was completed (prevents duplicates on re-complete).
+    nextTaskId: uuid("next_task_id"),
   },
   (t) => [
+    uniqueIndex("tasks_family_id_id_key").on(t.familyId, t.id),
+    foreignKey({ name: "tasks_next_task_fk", columns: [t.familyId, t.nextTaskId], foreignColumns: [t.familyId, t.id] }).onDelete("set null"),
     foreignKey({ name: "tasks_list_fk", columns: [t.familyId, t.listId], foreignColumns: [lists.familyId, lists.id] }).onDelete("cascade"),
     // Migration narrows this to ON DELETE SET NULL (assignee_id) so family_id is kept.
     foreignKey({ name: "tasks_assignee_fk", columns: [t.familyId, t.assigneeId], foreignColumns: [familyMembers.familyId, familyMembers.userId] }).onDelete("set null"),
@@ -156,6 +163,8 @@ export const tasks = pgTable(
     check("tasks_title_chk", sql`length(btrim(${t.title})) between 1 and 200`),
     check("tasks_notes_chk", sql`${t.notes} is null or length(${t.notes}) <= 2000`),
     check("tasks_color_chk", sql`${t.color} is null or ${t.color} ~ '^#[0-9a-fA-F]{6}$'`),
+    check("tasks_repeat_unit_chk", sql`${t.repeatUnit} is null or ${t.repeatUnit} in ('day','weekday','week','month')`),
+    check("tasks_repeat_every_chk", sql`${t.repeatEvery} between 1 and 99 and (${t.repeatUnit} is distinct from 'weekday' or ${t.repeatEvery} = 1)`),
     check("tasks_completed_chk", sql`${t.completedBy} is null or ${t.completedAt} is not null`),
   ],
 );
