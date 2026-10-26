@@ -31,7 +31,7 @@ export default async function MyTasksPage({ searchParams }: { searchParams: SP }
   const href = (w: string, r: Range) => `/my-tasks?who=${encodeURIComponent(w)}&range=${r}`;
   const row = (t: Task) => {
     const when = t.completedAt ? shortDay(t.completedAt, now, tz, false) : t.dueAt ? shortDay(t.dueAt, now, tz, true) : null;
-    const meta = t.completedAt ? when!.text : [when?.text, t.listName].filter(Boolean).join(" · ");
+    const meta = t.completedAt ? when!.text : [when?.text, t.repeat ? "↻" : null, t.listName].filter(Boolean).join(" · ");
     return (
       <TaskRow key={t.id} id={t.id} title={t.title} meta={meta} overdue={Boolean(when?.urgent)} done={Boolean(t.completedAt)}
         ring={t.color ?? (t.assigneeId ? color.get(t.assigneeId) ?? null : null)} important={t.important} />

@@ -8,6 +8,7 @@ type Opt = { id: string; label: string; color?: string };
 export type DetailTask = {
   id: string; title: string; notes: string; listId: string; assigneeId: string | null; color: string | null;
   important: boolean; done: boolean; dueDate: string; dueTime: string; effectiveColor: string | null;
+  repeat: string; repeatEvery: number; repeatUnit: "day" | "week" | "month";
 };
 
 const swatch = (c: string | null) => (c ? { background: c } : undefined);
@@ -18,6 +19,7 @@ export function TaskDetail({ task, lists, members, from }: { task: DetailTask; l
   const [del, delAction, deleting] = useActionState<SaveTaskState, FormData>(deleteTaskAction, {});
   const [assignee, setAssignee] = useState(task.assigneeId ?? "together");
   const [override, setOverride] = useState(task.color ?? "");
+  const [repeat, setRepeat] = useState(task.repeat);
   const memberColor = members.find((m) => m.id === assignee)?.color ?? null;
   const shown = override || memberColor; // null = Together split
   const busy = saving || toggling || deleting;
@@ -67,10 +69,32 @@ export function TaskDetail({ task, lists, members, from }: { task: DetailTask; l
               <input type="time" name="dueTime" defaultValue={task.dueTime} aria-label="Due time" />
             </span>
           </div>
-          <div className="row" aria-disabled="true">
+          <label className="row">
             <span className="k">Repeat</span>
-            <span className="v soon">Coming soon</span>
-          </div>
+            <span className="v">
+              <select name="repeat" value={repeat} onChange={(e) => setRepeat(e.target.value)}>
+                <option value="none">Never</option>
+                <option value="daily">Daily</option>
+                <option value="weekdays">Weekdays</option>
+                <option value="weekly">Weekly</option>
+                <option value="monthly">Monthly</option>
+                <option value="custom">Custom…</option>
+              </select>
+            </span>
+          </label>
+          {repeat === "custom" && (
+            <div className="row">
+              <span className="k">Every</span>
+              <span className="v due-in">
+                <input type="number" name="repeatEvery" min={1} max={99} defaultValue={task.repeatEvery} aria-label="Repeat every" className="num" />
+                <select name="repeatUnit" defaultValue={task.repeatUnit} aria-label="Repeat unit">
+                  <option value="day">days</option>
+                  <option value="week">weeks</option>
+                  <option value="month">months</option>
+                </select>
+              </span>
+            </div>
+          )}
           <label className="row">
             <span className="k">Important</span>
             <span className="v"><input type="checkbox" name="important" defaultChecked={task.important} className="switch" role="switch" /></span>

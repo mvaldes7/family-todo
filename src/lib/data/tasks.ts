@@ -1,16 +1,20 @@
 // Tasks data access. Takes a Scope from withFamily(); never a raw connection.
 import type { Scope } from "./scope.ts";
+import { cleanRepeat, nextDueDate, type Repeat, type RepeatUnit } from "../recurrence.ts";
+import { toLocalInputs } from "../task-color.ts";
 import { cleanDue, cleanName, cleanOptionalColor, cleanText, isUuid, ValidationError } from "../validate.ts";
 
 export type Task = {
   id: string; listId: string; listName: string; listEmoji: string; title: string; notes: string | null;
   assigneeId: string | null; color: string | null; dueAt: Date | null; important: boolean;
   completedAt: Date | null; completedBy: string | null; createdBy: string;
+  repeat: Repeat; nextTaskId: string | null;
 };
 
 export type NewTask = {
   title: unknown; listId: unknown; assignee: unknown; dueDate?: unknown; dueTime?: unknown;
   important?: unknown; notes?: unknown; color?: unknown;
+  repeat?: unknown; repeatEvery?: unknown; repeatUnit?: unknown;
 };
 
 const toTask = (r: Record<string, unknown>): Task => ({
@@ -18,6 +22,8 @@ const toTask = (r: Record<string, unknown>): Task => ({
   title: String(r.title), notes: (r.notes as string) ?? null, assigneeId: (r.assignee_id as string) ?? null,
   color: (r.color as string) ?? null, dueAt: (r.due_at as Date) ?? null, important: Boolean(r.important),
   completedAt: (r.completed_at as Date) ?? null, completedBy: (r.completed_by as string) ?? null, createdBy: String(r.created_by),
+  repeat: r.repeat_unit ? { unit: r.repeat_unit as RepeatUnit, every: Number(r.repeat_every) } : null,
+  nextTaskId: (r.next_task_id as string) ?? null,
 });
 
 /** Open tasks plus tasks completed in the last 24h (so check-offs stay visible). Optionally one list. */
@@ -73,27 +79,58 @@ export async function createTask(s: Scope, input: NewTask): Promise<string> {
   if (!l.length) throw new ValidationError("Pick a list.");
   const assignee = await resolveAssignee(s, input.assignee);
   const due = cleanDue(input.dueDate, input.dueTime);
+  const rep = cleanRepeat(input.repeat, input.repeatEvery, input.repeatUnit);
   const { rows } = await s.tx.query(
-    `insert into tasks (family_id, list_id, title, notes, assignee_id, color, due_at, important, sort, created_by)
+    `insert into tasks (family_id, list_id, title, notes, assignee_id, color, due_at, important, sort, created_by, repeat_unit, repeat_every)
      values ($1, $2, $3, $4, $5, $6,
              $7::timestamp at time zone (select timezone from families where id = $1),
-             $8, coalesce((select max(sort) + 1 from tasks where family_id = $1 and list_id = $2), 0), $9)
+             $8, coalesce((select max(sort) + 1 from tasks where family_id = $1 and list_id = $2), 0), $9, $10, $11)
      returning id`,
     [s.familyId, input.listId, title, cleanText(input.notes, "Notes", 2000), assignee, cleanOptionalColor(input.color),
-     due, input.important === true || input.important === "on" || input.important === "true", s.userId],
+     due, input.important === true || input.important === "on" || input.important === "true", s.userId,
+     rep?.unit ?? null, rep?.every ?? 1],
   );
   return String(rows[0].id);
 }
 
-export async function setTaskDone(s: Scope, id: unknown, done: boolean): Promise<void> {
+/**
+ * Complete / reopen. Completing a repeating task (open -> done) also creates the next occurrence,
+ * once: next_task_id records it, so reopen + re-complete doesn't duplicate. Returns the new id, if any.
+ */
+export async function setTaskDone(s: Scope, id: unknown, done: boolean): Promise<string | null> {
   if (!isUuid(id)) throw new ValidationError("Task not found.");
-  const r = (await s.tx.query(
-    done
-      ? "update tasks set completed_at = now(), completed_by = $3, updated_at = now() where id = $2 and family_id = $1"
-      : "update tasks set completed_at = null, completed_by = null, updated_at = now() where id = $2 and family_id = $1",
-    done ? [s.familyId, id, s.userId] : [s.familyId, id],
-  ));
-  if (!r.rowCount) throw new ValidationError("Task not found.");
+  if (!done) {
+    const r = await s.tx.query("update tasks set completed_at = null, completed_by = null, updated_at = now() where id = $2 and family_id = $1", [s.familyId, id]);
+    if (!r.rowCount) throw new ValidationError("Task not found.");
+    return null;
+  }
+  // Only the open -> done transition (row-locked) may spawn; re-completing a done task is a no-op.
+  const { rows } = await s.tx.query(
+    `update tasks set completed_at = now(), completed_by = $3, updated_at = now()
+      where id = $2 and family_id = $1 and completed_at is null returning *`,
+    [s.familyId, id, s.userId],
+  );
+  if (!rows.length) {
+    const { rows: ex } = await s.tx.query("select 1 from tasks where id = $2 and family_id = $1", [s.familyId, id]);
+    if (!ex.length) throw new ValidationError("Task not found.");
+    return null;
+  }
+  const t = rows[0];
+  if (!t.repeat_unit || t.next_task_id) return null;
+  const { rows: f } = await s.tx.query("select timezone from families where id = $1", [s.familyId]);
+  const tz = String(f[0].timezone);
+  const cur = toLocalInputs((t.due_at as Date) ?? null, tz);
+  const today = toLocalInputs(new Date(), tz).date || new Date().toISOString().slice(0, 10);
+  const nextDate = nextDueDate(cur.date || null, { unit: t.repeat_unit as RepeatUnit, every: Number(t.repeat_every) }, today);
+  const { rows: n } = await s.tx.query(
+    `insert into tasks (family_id, list_id, title, notes, assignee_id, color, due_at, important, sort, created_by, repeat_unit, repeat_every)
+     values ($1, $2, $3, $4, $5, $6, $7::timestamp at time zone $8, $9, $10, $11, $12, $13) returning id`,
+    [s.familyId, t.list_id, t.title, t.notes, t.assignee_id, t.color, `${nextDate}T${cur.time || "23:59"}`, tz,
+     t.important, t.sort, s.userId, t.repeat_unit, t.repeat_every],
+  );
+  const nextId = String(n[0].id);
+  await s.tx.query("update tasks set next_task_id = $3 where id = $2 and family_id = $1", [s.familyId, id, nextId]);
+  return nextId;
 }
 
 export type Group = { key: string; label: string; color: string | null; tasks: Task[]; left: number };
@@ -133,13 +170,14 @@ export async function updateTask(s: Scope, id: unknown, input: NewTask): Promise
   if (!l.length) throw new ValidationError("Pick a list.");
   const assignee = await resolveAssignee(s, input.assignee);
   const due = cleanDue(input.dueDate, input.dueTime);
+  const rep = cleanRepeat(input.repeat, input.repeatEvery, input.repeatUnit);
   const r = await s.tx.query(
     `update tasks set title = $3, notes = $4, assignee_id = $5, color = $6, list_id = $7,
             due_at = $8::timestamp at time zone (select timezone from families where id = $1),
-            important = $9, updated_at = now()
+            important = $9, repeat_unit = $10, repeat_every = $11, updated_at = now()
       where id = $2 and family_id = $1`,
     [s.familyId, id, title, cleanText(input.notes, "Notes", 2000), assignee, cleanOptionalColor(input.color), input.listId, due,
-     input.important === true || input.important === "on" || input.important === "true"],
+     input.important === true || input.important === "on" || input.important === "true", rep?.unit ?? null, rep?.every ?? 1],
   );
   if (!r.rowCount) throw new ValidationError("Task not found.");
 }
