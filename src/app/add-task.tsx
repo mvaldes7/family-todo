@@ -26,6 +26,7 @@ export function AddTask({ lists, members, me, defaultListId }: { lists: Opt[]; m
             <b>New task</b>
             <button type="submit" className="link strong" disabled={pending}>{pending ? "Adding…" : "Add"}</button>
           </div>
+          <div className="sheet-body">
           <input name="title" placeholder="What needs doing?" aria-label="Title" required maxLength={200} autoComplete="off" className="title-in" />
           <label>
             List
@@ -71,6 +72,7 @@ export function AddTask({ lists, members, me, defaultListId }: { lists: Opt[]; m
             <input type="checkbox" name="urgent" /> <span>Urgent</span>
           </label>
           {state.error ? <p className="err" role="alert">{state.error}</p> : null}
+          </div>
         </form>
       </dialog>
     </>

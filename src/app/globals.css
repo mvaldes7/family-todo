@@ -189,7 +189,22 @@ body { font-family: -apple-system, "Inter", "Segoe UI", Roboto, Helvetica, Arial
 .ok { color: #1f8a53; font-size: 14px; }
 /* Add-task sheet: repeat */
 .row2 input[type=number], .row2 select { width: 100%; min-width: 0; }
-.sheet { max-height: calc(100dvh - env(safe-area-inset-top) - 12px); overflow-y: auto; }
+/* Shared bottom-sheet layout (any <dialog class="sheet">): capped to the viewport (vh fallback, then dvh),
+   header pinned, body scrolls inside. Structure: dialog.sheet > form.stack > .sheet-hd + .sheet-body. */
+.sheet {
+  max-height: calc(100vh - env(safe-area-inset-top) - 12px);
+  max-height: calc(100dvh - env(safe-area-inset-top) - 12px);
+  overflow: hidden;
+  padding-bottom: 0;
+}
+.sheet[open] { display: flex; flex-direction: column; }
+.sheet > form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; gap: 0; }
+.sheet .sheet-hd { flex: none; padding-bottom: 10px; }
+.sheet-body {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 14px;
+  margin: 0 -20px; padding: 2px 20px calc(24px + env(safe-area-inset-bottom));
+}
 /* My Tasks date sections + Today tomorrow peek */
 h2.sec { margin: 0; }
 .sec-range { font-weight: 600; text-transform: none; letter-spacing: 0; }
