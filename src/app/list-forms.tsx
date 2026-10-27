@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useActionState, useEffect, useReducer, useRef } from "react";
+import { EmojiPicker } from "./emoji-picker";
 import { editReducer } from "./list-edit-state";
 import { createListAction, updateListAction, type ListState } from "./lists/actions";
 
@@ -10,7 +11,7 @@ export function NewListForm() {
   useEffect(() => { if (state.ok) ref.current?.reset(); }, [state.ok]);
   return (
     <form ref={ref} action={action} className="inline-form">
-      <input name="emoji" aria-label="Emoji" placeholder="📋" className="emoji-in" maxLength={16} />
+      <EmojiPicker />
       <input name="name" aria-label="New list name" placeholder="New list" required maxLength={40} />
       <button className="btn primary sm" disabled={pending}>Add</button>
       {state.error ? <p className="err" role="alert">{state.error}</p> : null}
@@ -44,7 +45,7 @@ export function ListRow({ id, name, emoji, open, canDelete }: ListRowProps) {
   return (
     <form action={action} className="t edit-form" aria-label={`Edit ${name}`}>
       <input type="hidden" name="id" value={id} />
-      <input name="emoji" aria-label="Emoji" defaultValue={emoji} className="emoji-in" maxLength={16} />
+      <EmojiPicker defaultValue={emoji} />
       <input name="name" aria-label="List name" defaultValue={name} required maxLength={40} autoFocus />
       <div className="edit-actions">
         {canDelete ? (
