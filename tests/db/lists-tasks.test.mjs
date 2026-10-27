@@ -79,6 +79,14 @@ test("RLS/FKs: can't point a task at another family's list or member, or forge c
   await assert.rejects(as("ana", (tx) => tx.query("update tasks set created_by='ben' where id=$1", [id])), /permission denied/);
 });
 
+test("data layer: editing a list persists a new emoji with the name (app_rw UPDATE (name, emoji))", async () => {
+  const id = await scoped("ana", famA, (s) => createList(s, { name: "Chores", emoji: "🧹" }));
+  await scoped("ben", famA, (s) => updateList(s, id, { name: "House chores", emoji: "🏡" }));
+  const l = (await scoped("ana", famA, (s) => getLists(s))).find((x) => x.id === id);
+  assert.deepEqual([l.emoji, l.name], ["🏡", "House chores"]);
+  await scoped("ana", famA, (s) => deleteList(s, id));
+});
+
 test("data layer: CRUD within own family; members share lists and tasks", async () => {
   const groceries = await scoped("ana", famA, (s) => createList(s, { name: " Groceries ", emoji: "🛒" }));
   await scoped("ben", famA, (s) => updateList(s, groceries, { name: "Grocery run", emoji: "🛒" }));
