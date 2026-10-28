@@ -124,3 +124,12 @@ export function headerStats(c: { overdue: number; dueToday: number; done: number
     : runs.filter(([, n]) => n > 0).map(([kind, n]) => ({ kind, weight: n }));
   return { overdue, todo, done, total, pct, segments };
 }
+
+/** Header avatar ring geometry (SVG, 44px box around the 34px avatar: 2px gap, 3px stroke). */
+export const RING = { size: 44, r: 20.5, stroke: 3 } as const;
+/** Progress arc dash for a 0-100 pct on a pathLength=100 circle; null means track only. */
+export function ringArc(pct: number): { dasharray: string } | null {
+  const p = Math.min(100, Math.max(0, Math.round(Number.isFinite(pct) ? pct : 0)));
+  if (p === 0) return null;
+  return { dasharray: p === 100 ? "100 0" : `${p} 100` };
+}

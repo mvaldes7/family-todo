@@ -260,7 +260,7 @@ h2.sec { margin: 0; }
 .t.isdone::before { opacity: .3; }
 .t .meta.due { font-weight: 600; }
 /* Today header */
-.hx { position: relative; border-left: 4px solid var(--me, var(--accent)); margin: 6px 16px 6px 0; padding: 14px 64px 12px 16px; border-radius: 0 4px 4px 0; }
+.hx { border-left: 4px solid var(--me, var(--accent)); margin: 6px 16px 6px 0; padding: 14px 64px 12px 16px; border-radius: 0 4px 4px 0; }
 .hx .date { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: #77748a; }
 .hx .date b { color: var(--me, var(--accent)); font-weight: 700; }
 .hx h1 { font-size: 36px; letter-spacing: -1px; margin-top: 2px; line-height: 1.05; }
@@ -271,8 +271,9 @@ h2.sec { margin: 0; }
 .hx-bar { display: flex; gap: 3px; margin-top: 10px; }
 .pseg { flex: 1 1 0; min-width: 4px; height: 4px; border-radius: 2px; background: #e4e2ec; }
 .pseg.done { background: var(--me, var(--done)); } .pseg.over { background: #e5484d; }
-/* Ring sits exactly behind the header avatar (.me-link, 44px box, top-right of .shell). */
-.hx-ring { position: absolute; top: 8px; right: -2px; width: 44px; height: 44px; border-radius: 50%; background: conic-gradient(var(--me, var(--accent)) var(--p, 0%), #e4e2ec 0); }
+/* Ring: inline SVG positioned on .shell with the exact box of .me-link (same top/right/size), so it is always concentric
+   with the 34px avatar: 2px gap + 3px stroke inside the 44px box. Plain SVG strokes only (iOS Safari-safe). */
+.hx-ring { position: absolute; top: calc(env(safe-area-inset-top) + 14px); right: 14px; width: 44px; height: 44px; overflow: hidden; pointer-events: none; z-index: 3; display: block; }
 .shell:has(.hx) .me-link { z-index: 4; }
 .shell:has(.hx) .me-link .av { box-shadow: 0 0 0 2px var(--bg); }
 /* Task detail + add sheet: title accent bar, tinted card edges, selected person, title underline */
