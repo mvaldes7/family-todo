@@ -84,7 +84,7 @@ test("Together tasks show under both people and Everyone", () => {
 test("shortDay labels match the mockup", () => {
   const now = D("2026-10-27T15:00:00Z"); // Tue 8 AM PDT
   assert.deepEqual(shortDay(D("2026-10-28T03:00:00Z"), now, tz, true), { text: "Today 8 PM", urgent: false });
-  assert.deepEqual(shortDay(D("2026-10-28T06:59:00Z"), now, tz, true), { text: "Today", urgent: true }); // all-day today
+  assert.deepEqual(shortDay(D("2026-10-28T06:59:00Z"), now, tz, true), { text: "Today", urgent: false }); // all-day today: not overdue, so not red
   assert.equal(shortDay(D("2026-10-29T06:59:00Z"), now, tz, true).text, "Tomorrow");
   assert.equal(shortDay(D("2026-10-30T06:59:00Z"), now, tz, true).text, "Thu");
   assert.equal(shortDay(D("2026-11-01T06:59:00Z"), now, tz, true).text, "Sat");

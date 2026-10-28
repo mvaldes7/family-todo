@@ -20,11 +20,14 @@ export function AddTask({ lists, members, me, defaultListId }: { lists: Opt[]; m
   const seq = useRef(0);
   const itemRef = useRef<HTMLInputElement>(null);
   // Can't nest a form inside the sheet's form, so Enter is handled here (and never submits the task).
+  // On-screen keyboard: once the viewport has resized, keep the focused field visible inside the scrolling body.
+  const keepInView = (e: React.FocusEvent<HTMLDivElement>) => { const el = e.target; setTimeout(() => el.scrollIntoView({ block: "nearest" }), 250); };
   const addItem = () => {
     itemRef.current?.focus();
     if (!canAddItem(item) || items.length >= 50) return;
     setItems((xs) => [...xs, { key: ++seq.current, title: item.trim() }]);
     setItem("");
+    requestAnimationFrame(() => itemRef.current?.scrollIntoView({ block: "nearest" }));
   };
   const whoColor = members.find((m) => m.id === who)?.color ?? null; // null = Together split
   useEffect(() => {
@@ -44,7 +47,7 @@ export function AddTask({ lists, members, me, defaultListId }: { lists: Opt[]; m
             <b>New task</b>
             <button type="submit" className="link strong" disabled={pending}>{pending ? "Adding…" : "Add"}</button>
           </div>
-          <div className="sheet-body">
+          <div className="sheet-body" onFocus={keepInView}>
           <input name="title" placeholder="What needs doing?" aria-label="Title" required maxLength={200} autoComplete="off" className="title-in"
             aria-invalid={!!blank} onInput={(e) => { setLen(e.currentTarget.value.length); setBlank(null); }} />
           {nearLimit(len, 200) ? <p className="count" aria-live="polite">{nearLimit(len, 200)}</p> : null}

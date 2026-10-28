@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   },
   appleWebApp: { title: "Family To-Do", capable: true, statusBarStyle: "default" },
 };
-export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#5b4cf0" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", interactiveWidget: "resizes-content", themeColor: "#5b4cf0" };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   // Signed out (including /sign-in and 404s) -> no bottom nav. Session lookup is cached per request.

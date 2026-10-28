@@ -52,7 +52,7 @@ export function bucket<T extends Datelike>(tasks: T[], range: Range, now: Date, 
   return { todo, done };
 }
 
-/** Short day label like the mockup: "Today", "Today 8 PM", "Tomorrow", "Thu", "Oct 30"; red when overdue or due today (all-day). */
+/** Short day label like the mockup: "Today", "Today 8 PM", "Tomorrow", "Thu", "Oct 30"; red only when overdue (due-today stays neutral). */
 export function shortDay(d: Date, now: Date, tz: string, withTime: boolean): { text: string; urgent: boolean } {
   const key = dayKey(d, tz);
   const today = dayKey(now, tz);
@@ -66,6 +66,6 @@ export function shortDay(d: Date, now: Date, tz: string, withTime: boolean): { t
   else if (diff === -1) text = "Yesterday";
   else if (Math.abs(diff) < 7 && (diff > 0 ? key <= weekBounds(now, tz).end : key >= weekBounds(now, tz).start)) text = new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short" }).format(d);
   else text = new Intl.DateTimeFormat("en-US", { timeZone: tz, month: "short", day: "numeric" }).format(d);
-  const urgent = withTime && (d.getTime() < now.getTime() || (diff === 0 && allDay));
+  const urgent = withTime && d.getTime() < now.getTime();
   return { text: text + t, urgent };
 }
