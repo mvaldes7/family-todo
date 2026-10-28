@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useState } from "react";
+import { blankError } from "@/lib/form-checks";
 import { ColorPicker } from "../color-picker";
 import { removeMemberAction, renameFamilyAction, updateProfileAction, type FamilyFormState } from "./actions";
 
@@ -8,9 +9,12 @@ const Msg = ({ s }: { s: FamilyFormState }) =>
 
 export function RenameFamilyForm({ name }: { name: string }) {
   const [state, action, pending] = useActionState<FamilyFormState, FormData>(renameFamilyAction, {});
+  const [blank, setBlank] = useState<string | null>(null);
   return (
-    <form action={action} className="stack">
-      <label>Family name<input name="name" defaultValue={name} required maxLength={60} autoComplete="off" /></label>
+    <form action={action} className="stack" noValidate
+      onSubmit={(e) => { const f = e.currentTarget.elements.namedItem("name") as HTMLInputElement; const m = blankError(f.value, "Family name"); setBlank(m); if (m) { e.preventDefault(); f.focus(); } }}>
+      <label>Family name<input name="name" defaultValue={name} required maxLength={60} autoComplete="off" aria-invalid={!!blank} onInput={() => setBlank(null)} /></label>
+      {blank ? <p className="err" role="alert">{blank}</p> : null}
       <button className="btn secondary signout" disabled={pending}>{pending ? "Saving…" : "Rename family"}</button>
       <Msg s={state} />
     </form>

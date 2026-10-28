@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const read = (p) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
 
-test("complete/uncomplete stays on task detail; Save and Delete still redirect", () => {
+test("complete/uncomplete and Save stay on task detail; Delete still redirects", () => {
   const a = read("src/app/tasks/actions.ts");
   const body = (name) => a.slice(a.indexOf(`export async function ${name}`), a.indexOf("\n}\n", a.indexOf(`export async function ${name}`)));
   assert.doesNotMatch(body("completeTaskAction"), /redirect\(/);
   assert.match(body("completeTaskAction"), /revalidatePath\("\/", "layout"\);\s*return \{\};/);
   assert.match(body("deleteTaskAction"), /redirect\(safeNext/);
-  assert.match(body("saveTaskAction"), /redirect\(/);
+  assert.doesNotMatch(body("saveTaskAction"), /redirect\(/); // TSK-029: Save matches Complete
 });
 
 test("header avatar links to /family with a 44px target, hidden where the nav is", () => {

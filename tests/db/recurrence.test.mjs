@@ -47,10 +47,13 @@ test("completing a repeating task creates the next occurrence once", async () =>
   assert.deepEqual([nxt.title, nxt.notes, nxt.assigneeId, nxt.color, nxt.important, nxt.listId], ["Trash", "curb", "rex", "#e5484d", true, listR]);
   assert.deepEqual(nxt.repeat, { unit: "week", every: 1 });
 
-  // Re-completing (double tap) and reopen + complete again must not duplicate.
+  // Re-completing (double tap) must not duplicate; reopen + complete again replaces the untouched
+  // occurrence (TSK-029) instead of adding a second one.
   assert.equal(await scoped("rex", famR, (s) => setTaskDone(s, id, true)), null);
   await scoped("rex", famR, (s) => setTaskDone(s, id, false));
-  assert.equal(await scoped("rex", famR, (s) => setTaskDone(s, id, true)), null);
+  assert.equal(await count(famR), before);
+  const again = await scoped("rex", famR, (s) => setTaskDone(s, id, true));
+  assert.ok(again && again !== nextId);
   assert.equal(await count(famR), before + 1);
 });
 

@@ -3,6 +3,7 @@ import { CUSTOM_UNITS, REPEAT_OPTIONS } from "@/lib/recurrence";
 import { useActionState, useState } from "react";
 import { COLOR_CHOICES, colorName } from "@/lib/task-color";
 import { initial } from "@/lib/format";
+import { blankError, nearLimit } from "@/lib/form-checks";
 import { completeTaskAction, deleteTaskAction, saveTaskAction, type SaveTaskState } from "../actions";
 
 type Opt = { id: string; label: string; color?: string };
@@ -21,19 +22,24 @@ export function TaskDetail({ task, lists, members, from }: { task: DetailTask; l
   const [assignee, setAssignee] = useState(task.assigneeId ?? "together");
   const [override, setOverride] = useState(task.color ?? "");
   const [repeat, setRepeat] = useState(task.repeat);
+  const [blank, setBlank] = useState<string | null>(null);
+  const [len, setLen] = useState(task.title.length);
   const memberColor = members.find((m) => m.id === assignee)?.color ?? null;
   const shown = override || memberColor; // null = Together split
   const busy = saving || toggling || deleting;
-  const error = save.error ?? done.error ?? del.error;
+  const error = blank ?? save.error ?? done.error ?? del.error;
   return (
     <>
-      <form id="task-form" action={saveAction} className="detail">
+      <form id="task-form" action={saveAction} className="detail" noValidate
+        onSubmit={(e) => { const t = e.currentTarget.elements.namedItem("title") as HTMLTextAreaElement; const m = blankError(t.value, "Title"); setBlank(m); if (m) { e.preventDefault(); t.focus(); } }}>
         <input type="hidden" name="id" value={task.id} />
         <input type="hidden" name="from" value={from} />
         <div className="detail-title">
           <span className={task.done ? "ck done" : shown ? "ck" : "ck both"} style={!task.done && shown ? { borderColor: shown } : undefined} aria-hidden />
-          <textarea name="title" defaultValue={task.title} aria-label="Title" required maxLength={200} rows={2} className={task.done ? "strike" : undefined} />
+          <textarea name="title" defaultValue={task.title} aria-label="Title" required maxLength={200} rows={2} className={task.done ? "strike" : undefined}
+            aria-invalid={!!blank} onInput={(e) => { setLen(e.currentTarget.value.length); setBlank(null); }} />
         </div>
+        {nearLimit(len, 200) ? <p className="count detail-count" aria-live="polite">{nearLimit(len, 200)}</p> : null}
         <section className="card">
           <label className="row">
             <span className="k">Assignee</span>
@@ -104,6 +110,7 @@ export function TaskDetail({ task, lists, members, from }: { task: DetailTask; l
         </section>
         <div className="detail-actions">
           <button type="submit" className="btn primary" disabled={busy}>{saving ? "Saving…" : "Save"}</button>
+          {save.ok && !saving ? <span className="ok" role="status">Saved</span> : null}
         </div>
       </form>
       {error ? <p className="err detail-err" role="alert">{error}</p> : null}
