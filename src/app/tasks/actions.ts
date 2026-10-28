@@ -48,7 +48,7 @@ export async function toggleTaskAction(id: string, done: boolean): Promise<void>
   revalidatePath("/", "layout");
 }
 
-export type SaveTaskState = { error?: string };
+export type SaveTaskState = { error?: string; ok?: number };
 
 const fields = (form: FormData) => ({
   title: form.get("title"), notes: form.get("notes"), listId: form.get("listId"), assignee: form.get("assignee"),
@@ -56,8 +56,8 @@ const fields = (form: FormData) => ({
   repeat: form.get("repeat"), repeatEvery: form.get("repeatEvery"), repeatUnit: form.get("repeatUnit"),
 });
 
-/** Detail screen Save: on success navigate back (the screen closes); on error stay with the message. */
-export async function saveTaskAction(_: SaveTaskState, form: FormData): Promise<SaveTaskState> {
+/** Detail screen Save: stays on the detail page like Complete (refreshed in place, "Saved" shown); errors stay with the message. */
+export async function saveTaskAction(prev: SaveTaskState, form: FormData): Promise<SaveTaskState> {
   try {
     const r = await withFamily(async (s, m) => {
       const id = form.get("id");
@@ -72,7 +72,7 @@ export async function saveTaskAction(_: SaveTaskState, form: FormData): Promise<
     throw e;
   }
   revalidatePath("/", "layout");
-  redirect(safeNext(form.get("from")));
+  return { ok: (prev.ok ?? 0) + 1 };
 }
 
 export async function completeTaskAction(_: SaveTaskState, form: FormData): Promise<SaveTaskState> {

@@ -116,11 +116,12 @@ export async function setTaskDone(s: Scope, id: unknown, done: boolean): Promise
     // Only the done -> open transition is logged; reopening an open task is a no-op.
     const { rows: u } = await s.tx.query(
       `update tasks set completed_at = null, completed_by = null, updated_at = now()
-        where id = $2 and family_id = $1 and completed_at is not null returning title`,
+        where id = $2 and family_id = $1 and completed_at is not null returning title, next_task_id`,
       [s.familyId, id],
     );
     if (u.length) {
       await logEvent(s, "task_uncompleted", { taskId: id, taskTitle: String(u[0].title) });
+      if (u[0].next_task_id) await retractSpawned(s, id, String(u[0].next_task_id));
       return null;
     }
     const { rows: ex } = await s.tx.query("select 1 from tasks where id = $2 and family_id = $1", [s.familyId, id]);
@@ -161,6 +162,37 @@ export async function setTaskDone(s: Scope, id: unknown, done: boolean): Promise
   );
   await s.tx.query("update tasks set next_task_id = $3 where id = $2 and family_id = $1", [s.familyId, id, nextId]);
   return nextId;
+}
+
+/**
+ * Reopening a repeating task: remove the next occurrence it spawned, but only while that occurrence is still
+ * exactly as spawned: open, never edited (updated_at = created_at), no comments, no activity of its own, no
+ * spawned child, and a checklist that is still the parent's carried-over copy, all unchecked. Anything else
+ * means someone used it, so it's kept (and next_task_id stays set, so re-completing won't make a third copy).
+ * Clearing next_task_id after the delete lets re-completing spawn a fresh occurrence.
+ */
+async function retractSpawned(s: Scope, parentId: string, nextId: string): Promise<boolean> {
+  const { rows } = await s.tx.query(
+    `select 1 from tasks n
+      where n.family_id = $1 and n.id = $2 for update`,
+    [s.familyId, nextId],
+  );
+  if (!rows.length) return false;
+  const { rows: ok } = await s.tx.query(
+    `select 1 from tasks n
+      where n.family_id = $1 and n.id = $2
+        and n.completed_at is null and n.next_task_id is null and n.updated_at = n.created_at
+        and not exists (select 1 from task_comments c where c.family_id = $1 and c.task_id = n.id)
+        and not exists (select 1 from activity_events e where e.family_id = $1 and e.task_id = n.id)
+        and not exists (select 1 from task_checklist_items c where c.family_id = $1 and c.task_id = n.id and c.done)
+        and (select coalesce(array_agg(c.title || chr(31) || c.sort order by c.sort, c.title), '{}') from task_checklist_items c where c.family_id = $1 and c.task_id = n.id)
+          = (select coalesce(array_agg(c.title || chr(31) || c.sort order by c.sort, c.title), '{}') from task_checklist_items c where c.family_id = $1 and c.task_id = $3)`,
+    [s.familyId, nextId, parentId],
+  );
+  if (!ok.length) return false;
+  await s.tx.query("delete from tasks where family_id = $1 and id = $2", [s.familyId, nextId]);
+  await s.tx.query("update tasks set next_task_id = null where family_id = $1 and id = $2", [s.familyId, parentId]);
+  return true;
 }
 
 export type Group = { key: string; label: string; color: string | null; tasks: Task[]; left: number };

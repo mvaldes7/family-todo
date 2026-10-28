@@ -1,5 +1,6 @@
 "use client";
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useRef, useState, useTransition, type FormEvent } from "react";
+import { canAddItem } from "@/lib/form-checks";
 import { extrasAction, type ExtrasState } from "../extras-actions";
 
 export type ExtrasItem = { id: string; title: string; done: boolean };
@@ -27,7 +28,7 @@ export function TaskExtras({ taskId, items, comments }: { taskId: string; items:
             <button name="op" value="delete-item" className="icon" aria-label={`Delete ${it.title}`} disabled={pending}>✕</button>
           </form>
         ))}
-        <AddItemForm taskId={taskId} action={action} pending={pending} ok={state.ok ?? 0} />
+        <AddItemForm taskId={taskId} />
       </section>
 
       <p className="sec">Comments</p>
@@ -61,33 +62,70 @@ export function TaskExtras({ taskId, items, comments }: { taskId: string; items:
   );
 }
 
-/** True when the add field holds something worth saving (not empty / only whitespace). */
-export function canAddItem(raw: string): boolean {
-  return raw.trim().length > 0;
-}
+type Pending = { key: number; title: string };
 
 /**
- * Add-item row. A real <form> with a visible submit button so the iOS Go/Done key and Enter submit it.
- * Not keyed on state.ok (remounting dropped focus); instead the field is cleared and re-focused after each
- * successful add so several items can be typed in a row.
+ * Add-item row. A real <form> with a visible Add button so Enter / the iOS Go key submit it.
+ * Adds are queued and saved one at a time, in order, so rapid Enter never drops an item typed while the
+ * previous one is still saving. The field clears and keeps focus immediately; queued items show as "Saving…"
+ * rows. If a save fails, its text is put back in the field (unless something new was typed) with the error.
  */
-function AddItemForm({ taskId, action, pending, ok }: { taskId: string; action: (f: FormData) => void; pending: boolean; ok: number }) {
+function AddItemForm({ taskId }: { taskId: string }) {
   const ref = useRef<HTMLInputElement>(null);
-  const wanted = useRef(false);
-  useEffect(() => {
-    if (!wanted.current || !ref.current) return;
-    ref.current.value = "";
-    ref.current.focus();
-  }, [ok]);
+  const chain = useRef<Promise<void>>(Promise.resolve());
+  const seq = useRef(0);
+  const [text, setText] = useState("");
+  const [queue, setQueue] = useState<Pending[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [, startTransition] = useTransition();
+
+  const save = (item: Pending) => new Promise<void>((done) => {
+    startTransition(async () => {
+      let msg: string | null = null;
+      try {
+        const fd = new FormData();
+        fd.set("op", "add-item"); fd.set("taskId", taskId); fd.set("title", item.title);
+        msg = (await extrasAction({}, fd)).error ?? null;
+      } catch {
+        msg = "Couldn't save. Check your connection and try again.";
+      }
+      if (msg) {
+        setError(`"${item.title}" wasn't added: ${msg}`);
+        setText((cur) => (cur.trim() ? cur : item.title));
+      }
+      setQueue((q) => q.filter((x) => x.key !== item.key));
+      done();
+    });
+  });
+
+  const onSubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    ref.current?.focus();
+    if (!canAddItem(text)) return;
+    const item = { key: ++seq.current, title: text.trim() };
+    setText("");
+    setError(null);
+    setQueue((q) => [...q, item]);
+    chain.current = chain.current.then(() => save(item));
+  };
+
   return (
-    <form action={action} className="ci add"
-      onSubmit={(e) => { if (!canAddItem(ref.current?.value ?? "")) { e.preventDefault(); ref.current?.focus(); return; } wanted.current = true; }}>
-      <input type="hidden" name="op" value="add-item" />
-      <input type="hidden" name="taskId" value={taskId} />
-      <span className="plus" aria-hidden>＋</span>
-      <input ref={ref} name="title" placeholder="Add item" maxLength={200} aria-label="New checklist item"
-        enterKeyHint="done" autoComplete="off" />
-      <button type="submit" className="btn primary sm" disabled={pending}>Add</button>
-    </form>
+    <>
+      {queue.map((q) => (
+        <div key={q.key} className="ci pending" aria-live="polite">
+          <span className="ck sm" aria-hidden />
+          <span className="t-pending">{q.title}</span>
+          <span className="muted">Saving…</span>
+        </div>
+      ))}
+      <form onSubmit={onSubmit} className="ci add">
+        <span className="plus" aria-hidden>＋</span>
+        <input ref={ref} name="title" placeholder="Add item" maxLength={200} aria-label="New checklist item"
+          enterKeyHint="done" autoComplete="off" value={text} onChange={(e) => setText(e.target.value)}
+          aria-invalid={!!error} />
+        <button type="submit" className="btn primary sm">Add</button>
+      </form>
+      {error ? <p className="err" role="alert">{error}</p> : null}
+    </>
   );
 }

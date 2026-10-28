@@ -42,7 +42,7 @@ body { font-family: -apple-system, "Inter", "Segoe UI", Roboto, Helvetica, Arial
 .gh .c { margin-left: auto; color: #9a97ab; font-weight: 500; font-size: 13px; }
 .av.both { background: linear-gradient(135deg, var(--mike) 50%, var(--emma) 50%); }
 .gh + .t { border-top: 1px solid #f0eff5; }
-.tx { min-width: 0; flex: 1; }
+.tx { min-width: 0; flex: 1; overflow-wrap: anywhere; }
 .t .meta { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
 .t .meta.due { color: #e5484d; }
 .t .imp { font-size: 15px; }
@@ -106,7 +106,11 @@ body { font-family: -apple-system, "Inter", "Segoe UI", Roboto, Helvetica, Arial
 .dot { width: 14px; height: 14px; border-radius: 50%; display: inline-block; flex: none; }
 .dot.both, .av.sm.both { background: linear-gradient(135deg, var(--mike) 50%, var(--emma) 50%); }
 .av.sm { width: 24px; height: 24px; font-size: 11px; }
-.detail-title { display: flex; gap: 12px; padding: 8px 20px 16px; align-items: flex-start; }
+.detail-title { display: flex; gap: 12px; padding: 8px 64px 16px 20px; align-items: flex-start; }
+.detail-title textarea { overflow-wrap: anywhere; }
+.count { margin: 2px 0 0; font-size: 12px; color: var(--muted); text-align: right; }
+.detail-count { padding: 0 20px; margin-top: -10px; }
+.detail-actions .ok { margin-left: 10px; }
 .detail-title .ck { width: 28px; height: 28px; margin-top: 4px; }
 .detail-title textarea { flex: 1; min-width: 0; font: inherit; font-size: 25px; font-weight: 800; line-height: 1.2; border: 0; background: transparent; color: var(--ink); resize: none; padding: 0; field-sizing: content; }
 .card { background: #fff; margin: 0 16px 12px; border-radius: 18px; padding: 4px 16px; }
@@ -131,7 +135,10 @@ body { font-family: -apple-system, "Inter", "Segoe UI", Roboto, Helvetica, Arial
 .btn.undo { background: #ecebf3; color: var(--ink); }
 .btn.danger-link { background: none; color: #e5484d; height: 44px; font-size: 16px; }
 .detail-err { padding: 0 20px 8px; }
-.row:has(.due-in) { flex-wrap: wrap; }
+.row:has(.due-in) { flex-wrap: nowrap; }
+.row:has(.due-in) .k { width: auto; flex: none; }
+.due-in { min-width: 0; flex: 1 1 auto; }
+.due-in input[type=date], .due-in input[type=time] { flex: 1 1 auto; min-width: 0; }
 .due-in { flex-wrap: nowrap; }
 .due-in input[type=date] { width: 8.6em; }
 .due-in input[type=time] { width: 7.4em; }
@@ -144,6 +151,8 @@ body { font-family: -apple-system, "Inter", "Segoe UI", Roboto, Helvetica, Arial
 .ci input.strike { text-decoration: line-through; color: var(--muted); }
 .ci .plus { width: 22px; text-align: center; color: var(--muted); flex: none; }
 .ci.add .btn { flex: none; }
+.ci.pending { opacity: .6; }
+.ci .t-pending { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .icon { background: none; border: 0; color: var(--muted); font-size: 16px; min-width: 32px; min-height: 40px; cursor: pointer; padding: 0; flex: none; }
 .icon:disabled { opacity: .3; }
 .cm { display: flex; gap: 10px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid var(--line, #eeeaf5); }
@@ -215,7 +224,8 @@ h2.sec { margin: 0; }
 .today-empty .peek h2.sec { padding: 10px 0 2px; }
 .peek-more { display: block; padding: 10px 0 12px; font-size: 14px; color: var(--accent); font-weight: 600; text-decoration: none; }
 /* Priority matrix: 2x2 grid, tiles stack inside each quadrant; fits 360px */
-.mx { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 12px 14px; }
+/* Bottom margin clears the floating + button (60px + gap) so the last card stays reachable. */
+.mx { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 12px calc(60px + 28px); }
 .mx-q { background: #fff; border-radius: 16px; padding: 10px 8px 8px; min-width: 0; box-shadow: 0 1px 3px rgba(0,0,0,.05); border-top: 4px solid var(--muted); }
 .mx-do { border-top-color: #e5484d; } .mx-plan { border-top-color: var(--accent); } .mx-delegate { border-top-color: #f5a524; } .mx-drop { border-top-color: #b8b6c6; }
 .mx-h { margin: 0; font-size: 13px; font-weight: 700; line-height: 1.25; display: flex; gap: 6px; align-items: baseline; overflow-wrap: anywhere; }

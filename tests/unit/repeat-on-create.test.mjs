@@ -17,7 +17,7 @@ test("add-task sheet sends repeat fields in the same create call; defaults to Ne
   assert.match(sheet, /<select name="repeat"/);
   assert.match(sheet, /name="repeatEvery" min=\{1\} max=\{99\}/);
   assert.match(sheet, /<select name="repeatUnit"/);
-  assert.match(sheet, /onReset=\{\(\) => setRepeat\("none"\)\}/, "resets after a successful add");
+  assert.match(sheet, /onReset=\{\(\) => \{ setRepeat\("none"\);/, "resets after a successful add");
   assert.match(sheet, /<select name="repeat" defaultValue="none"/);
   const add = actions.slice(actions.indexOf("export async function addTaskAction"), actions.indexOf("export async function toggleTaskAction"));
   assert.match(add, /repeat: form\.get\("repeat"\), repeatEvery: form\.get\("repeatEvery"\), repeatUnit: form\.get\("repeatUnit"\)/);

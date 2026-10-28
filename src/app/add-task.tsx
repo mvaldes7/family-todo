@@ -1,6 +1,7 @@
 "use client";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { CUSTOM_UNITS, REPEAT_OPTIONS } from "@/lib/recurrence";
+import { blankError, nearLimit } from "@/lib/form-checks";
 import { addTaskAction, type AddTaskState } from "./tasks/actions";
 
 type Opt = { id: string; label: string; color?: string };
@@ -10,6 +11,8 @@ export function AddTask({ lists, members, me, defaultListId }: { lists: Opt[]; m
   const formRef = useRef<HTMLFormElement>(null);
   const [state, action, pending] = useActionState<AddTaskState, FormData>(addTaskAction, {});
   const [repeat, setRepeat] = useState("none");
+  const [blank, setBlank] = useState<string | null>(null);
+  const [len, setLen] = useState(0);
   useEffect(() => {
     if (state.ok) {
       formRef.current?.reset();
@@ -20,14 +23,18 @@ export function AddTask({ lists, members, me, defaultListId }: { lists: Opt[]; m
     <>
       <button type="button" className="fab" aria-label="Add task" onClick={() => dlg.current?.showModal()}>+</button>
       <dialog ref={dlg} className="sheet" aria-label="New task" onClick={(e) => e.target === dlg.current && dlg.current?.close()}>
-        <form ref={formRef} action={action} className="stack" onReset={() => setRepeat("none")}>
+        <form ref={formRef} action={action} className="stack" noValidate onReset={() => { setRepeat("none"); setBlank(null); setLen(0); }}
+          onSubmit={(e) => { const t = e.currentTarget.elements.namedItem("title") as HTMLInputElement; const m = blankError(t.value, "Title"); setBlank(m); if (m) { e.preventDefault(); t.focus(); } }}>
           <div className="sheet-hd">
             <button type="button" className="link" onClick={() => dlg.current?.close()}>Cancel</button>
             <b>New task</b>
             <button type="submit" className="link strong" disabled={pending}>{pending ? "Adding…" : "Add"}</button>
           </div>
           <div className="sheet-body">
-          <input name="title" placeholder="What needs doing?" aria-label="Title" required maxLength={200} autoComplete="off" className="title-in" />
+          <input name="title" placeholder="What needs doing?" aria-label="Title" required maxLength={200} autoComplete="off" className="title-in"
+            aria-invalid={!!blank} onInput={(e) => { setLen(e.currentTarget.value.length); setBlank(null); }} />
+          {nearLimit(len, 200) ? <p className="count" aria-live="polite">{nearLimit(len, 200)}</p> : null}
+          {blank ? <p className="err" role="alert">{blank}</p> : null}
           <label>
             List
             <select name="listId" defaultValue={defaultListId ?? lists[0]?.id}>

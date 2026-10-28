@@ -38,7 +38,7 @@ export function EmojiPicker({ defaultValue = "📋", label = "List emoji" }: { d
           <div className="sheet-hd">
             <span />
             <b id={titleId}>Choose emoji</b>
-            <button type="button" className="link" onClick={close}>Done</button>
+            <button type="button" className="icon" aria-label="Close without choosing" onClick={close}>✕</button>
           </div>
           <div className="sheet-body">
             <div className="emoji-grid" role="group" aria-label="Emojis">
