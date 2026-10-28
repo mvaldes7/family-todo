@@ -10,7 +10,7 @@ import { gate } from "./gate";
 import { TaskRow } from "./task-row";
 import { rowProps } from "./task-view";
 import Link from "next/link";
-import { countsLine, headerStats, safeTimeZone, todayView } from "@/lib/today-sections";
+import { countsLine, headerStats, ringArc, RING, safeTimeZone, todayView } from "@/lib/today-sections";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +34,7 @@ export default async function TodayPage() {
   return (
     <>
       <header className="hdr hx" style={{ "--me": myColor } as React.CSSProperties}>
-        <span className="hx-ring" style={{ "--p": `${h.pct}%` } as React.CSSProperties} aria-hidden />
+        <AvatarRing pct={h.pct} />
         <p className="date"><b>{weekday}</b> · {monthDay}</p>
         <h1>Today</h1>
         <p className="sr-only">{countsLine(v)}</p>
@@ -78,5 +78,16 @@ export default async function TodayPage() {
         me={s.user.id}
       />
     </>
+  );
+}
+
+/** Thin progress ring drawn concentric with the header avatar (.me-link box). Decorative: progress is announced by the progressbar. */
+function AvatarRing({ pct }: { pct: number }) {
+  const arc = ringArc(pct), c = RING.size / 2;
+  return (
+    <svg className="hx-ring" width={RING.size} height={RING.size} viewBox={`0 0 ${RING.size} ${RING.size}`} aria-hidden focusable="false">
+      <circle cx={c} cy={c} r={RING.r} fill="none" stroke="#e4e2ec" strokeWidth={RING.stroke} />
+      {arc && <circle className="hx-arc" cx={c} cy={c} r={RING.r} fill="none" stroke="var(--me, var(--accent))" strokeWidth={RING.stroke} strokeLinecap="round" pathLength={100} strokeDasharray={arc.dasharray} transform={`rotate(-90 ${c} ${c})`} />}
+    </svg>
   );
 }

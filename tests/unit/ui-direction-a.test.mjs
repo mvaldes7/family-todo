@@ -24,7 +24,6 @@ test("Today header: uppercase date, big title, stats from headerStats, ring, acc
   assert.match(css, /\.hx \.date \{[^}]*text-transform: uppercase/);
   assert.match(css, /\.hx h1 \{ font-size: 36px;/);
   assert.match(css, /\.hx \{[^}]*border-left: 4px solid var\(--me/);
-  assert.match(css, /\.hx-ring \{[^}]*conic-gradient\(var\(--me, var\(--accent\)\) var\(--p/);
   assert.match(css, /\.pseg\.done \{ background: var\(--me[^}]*\} \.pseg\.over \{ background: #e5484d; \}/);
 });
 
