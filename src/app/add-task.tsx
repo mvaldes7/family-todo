@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useEffect, useRef, useState } from "react";
+import type React from "react";
 import { CUSTOM_UNITS, REPEAT_OPTIONS } from "@/lib/recurrence";
 import { blankError, nearLimit } from "@/lib/form-checks";
 import { addTaskAction, type AddTaskState } from "./tasks/actions";
@@ -13,6 +14,8 @@ export function AddTask({ lists, members, me, defaultListId }: { lists: Opt[]; m
   const [repeat, setRepeat] = useState("none");
   const [blank, setBlank] = useState<string | null>(null);
   const [len, setLen] = useState(0);
+  const [who, setWho] = useState(me);
+  const whoColor = members.find((m) => m.id === who)?.color ?? null; // null = Together split
   useEffect(() => {
     if (state.ok) {
       formRef.current?.reset();
@@ -23,7 +26,7 @@ export function AddTask({ lists, members, me, defaultListId }: { lists: Opt[]; m
     <>
       <button type="button" className="fab" aria-label="Add task" onClick={() => dlg.current?.showModal()}>+</button>
       <dialog ref={dlg} className="sheet" aria-label="New task" onClick={(e) => e.target === dlg.current && dlg.current?.close()}>
-        <form ref={formRef} action={action} className="stack" noValidate onReset={() => { setRepeat("none"); setBlank(null); setLen(0); }}
+        <form ref={formRef} action={action} className={whoColor ? "stack own" : "stack own own-b"} style={whoColor ? ({ "--c": whoColor } as React.CSSProperties) : undefined} noValidate onReset={() => { setRepeat("none"); setWho(me); setBlank(null); setLen(0); }}
           onSubmit={(e) => { const t = e.currentTarget.elements.namedItem("title") as HTMLInputElement; const m = blankError(t.value, "Title"); setBlank(m); if (m) { e.preventDefault(); t.focus(); } }}>
           <div className="sheet-hd">
             <button type="button" className="link" onClick={() => dlg.current?.close()}>Cancel</button>
@@ -46,7 +49,7 @@ export function AddTask({ lists, members, me, defaultListId }: { lists: Opt[]; m
             <div className="seg-opts">
               {[...members, { id: "together", label: "Together" }].map((m) => (
                 <label key={m.id}>
-                  <input type="radio" name="assignee" value={m.id} defaultChecked={m.id === me} />
+                  <input type="radio" name="assignee" value={m.id} defaultChecked={m.id === me} onChange={() => setWho(m.id)} />
                   <span>{m.label}</span>
                 </label>
               ))}

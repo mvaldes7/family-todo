@@ -141,3 +141,16 @@ test("My Tasks default (All) shows all six sections in order", async () => {
   assert.deepEqual(keys("week"), ["overdue", "today", "week"]);
   assert.deepEqual(keys("today"), ["overdue", "today"]);
 });
+
+test("headerStats: counts, fraction, ring % and segments all agree", async () => {
+  const { headerStats } = await import("../../src/lib/today-sections.ts");
+  const h = headerStats({ overdue: 2, dueToday: 3, done: 2 });
+  assert.deepEqual([h.overdue, h.todo, h.done, h.total, h.pct], [2, 3, 2, 7, 29]);
+  assert.deepEqual(h.segments.map((s) => s.kind), ["done", "done", "over", "over", "todo", "todo", "todo"]);
+  const e = headerStats({ overdue: 0, dueToday: 0, done: 0 });
+  assert.deepEqual([e.total, e.pct, e.segments.length], [0, 0, 0]);
+  const big = headerStats({ overdue: 5, dueToday: 0, done: 10 });
+  assert.deepEqual(big.segments, [{ kind: "done", weight: 10 }, { kind: "over", weight: 5 }]);
+  assert.equal(big.pct, 67);
+  assert.equal(headerStats({ overdue: 0, dueToday: 0, done: 4 }).pct, 100);
+});

@@ -102,3 +102,25 @@ export function safeTimeZone(tz: unknown): string {
   }
   return "America/Los_Angeles";
 }
+
+export type ProgressSeg = "done" | "over" | "todo";
+export type HeaderStats = {
+  overdue: number; todo: number; done: number; total: number; pct: number;
+  /** Segmented progress line, in order done → overdue → rest. One entry per task up to `maxSegs`, else proportional runs. */
+  segments: { kind: ProgressSeg; weight: number }[];
+};
+
+/**
+ * Today header numbers, all from the same todayView counts (so "2 overdue 5 to do 2 done", "2/9",
+ * the ring and the progress line always agree). pct is 0-100, rounded.
+ */
+export function headerStats(c: { overdue: number; dueToday: number; done: number }, maxSegs = 12): HeaderStats {
+  const overdue = Math.max(0, c.overdue), todo = Math.max(0, c.dueToday), done = Math.max(0, c.done);
+  const total = overdue + todo + done;
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  const runs: [ProgressSeg, number][] = [["done", done], ["over", overdue], ["todo", todo]];
+  const segments = total <= maxSegs
+    ? runs.flatMap(([kind, n]) => Array.from({ length: n }, () => ({ kind, weight: 1 })))
+    : runs.filter(([, n]) => n > 0).map(([kind, n]) => ({ kind, weight: n }));
+  return { overdue, todo, done, total, pct, segments };
+}

@@ -1,6 +1,7 @@
 "use client";
 import { CUSTOM_UNITS, REPEAT_OPTIONS } from "@/lib/recurrence";
 import { useActionState, useState } from "react";
+import type React from "react";
 import { COLOR_CHOICES, colorName } from "@/lib/task-color";
 import { initial } from "@/lib/format";
 import { blankError, nearLimit } from "@/lib/form-checks";
@@ -30,7 +31,7 @@ export function TaskDetail({ task, lists, members, from }: { task: DetailTask; l
   const error = blank ?? save.error ?? done.error ?? del.error;
   return (
     <>
-      <form id="task-form" action={saveAction} className="detail" noValidate
+      <form id="task-form" action={saveAction} className={shown ? "detail own" : "detail own own-b"} style={shown ? ({ "--c": shown } as React.CSSProperties) : undefined} noValidate
         onSubmit={(e) => { const t = e.currentTarget.elements.namedItem("title") as HTMLTextAreaElement; const m = blankError(t.value, "Title"); setBlank(m); if (m) { e.preventDefault(); t.focus(); } }}>
         <input type="hidden" name="id" value={task.id} />
         <input type="hidden" name="from" value={from} />

@@ -30,3 +30,9 @@ export function placeTasks<T extends Flagged>(tasks: T[], who: string): Record<Q
 export function pickPerson(raw: unknown, memberIds: string[], me: string): string {
   return typeof raw === "string" && memberIds.includes(raw) ? raw : me;
 }
+
+/** Matrix quadrant: the first `max` tiles unless expanded; `hidden` = how many the toggle reveals. */
+export function visibleTiles<T>(tiles: T[], max: number, expanded: boolean): { shown: T[]; hidden: number } {
+  const hidden = Math.max(0, tiles.length - max);
+  return { shown: expanded || !hidden ? tiles : tiles.slice(0, max), hidden };
+}

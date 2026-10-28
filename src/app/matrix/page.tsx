@@ -1,15 +1,15 @@
-import Link from "next/link";
 import { getAppState } from "@/lib/server/app-state";
 import { withFamily } from "@/lib/server/data";
 import { getLists } from "@/lib/data/lists";
 import { getOpenTasks } from "@/lib/data/tasks";
 import { listMembers } from "@/lib/family";
-import { initial } from "@/lib/format";
 import { pickPerson, placeTasks, QUADRANTS } from "@/lib/matrix";
 import { shortDay } from "@/lib/my-tasks";
 import { safeTimeZone } from "@/lib/today-sections";
 import { AddTask } from "../add-task";
 import { gate } from "../gate";
+import { PersonChip } from "./person-chip";
+import { QuadrantList } from "./quadrant-list";
 
 export const dynamic = "force-dynamic";
 
@@ -30,35 +30,23 @@ export default async function PrioritiesPage({ searchParams }: { searchParams: P
   const from = encodeURIComponent(`/matrix?who=${who}`);
   return (
     <>
-      <header className="hdr"><h1>Priorities</h1><p className="sub">{total} open · {q.do.length} do first</p></header>
-      <nav className="seg" aria-label="Person">
-        {members.map((m) => (
-          <Link key={m.userId} href={`/matrix?who=${encodeURIComponent(m.userId)}`} className={who === m.userId ? "on" : undefined} aria-current={who === m.userId ? "page" : undefined}>
-            <span className="av" style={{ background: m.color }} aria-hidden>{initial(m.displayName)}</span><span className="nm">{m.displayName}</span>
-          </Link>
-        ))}
-      </nav>
+      <header className="hdr mxh">
+        <div><h1>Priorities</h1><p className="sub"><b>{total}</b> open · <b>{q.do.length}</b> do first</p></div>
+        <PersonChip people={members} who={who} />
+      </header>
       <div className="mx">
         {QUADRANTS.map((x) => (
           <section key={x.key} className={`mx-q mx-${x.key}`} aria-label={`${x.n}. ${x.label}`}>
-            <h2 className="mx-h"><span className="mx-n">{x.n}</span>{x.label} <span className="mx-c">{q[x.key].length}</span></h2>
+            <h2 className="mx-h"><span className="mx-n" aria-hidden>{x.n}</span><span className="mx-l">{x.label}</span> <span className="mx-c">{q[x.key].length}</span></h2>
             <p className="mx-hint">{x.hint}</p>
-            {q[x.key].length ? (
-              <ul className="mx-list">
-                {q[x.key].map((t) => {
-                  const when = t.dueAt ? shortDay(t.dueAt, now, tz, false) : null;
-                  const ring = t.color ?? (t.assigneeId ? color.get(t.assigneeId) ?? null : null);
-                  return (
-                    <li key={t.id}>
-                      <Link className="mx-tile" href={`/tasks/${t.id}?from=${from}`} style={ring ? { borderLeftColor: ring } : undefined}>
-                        <span className="mx-t">{t.title}</span>
-                        <span className={when?.urgent ? "mx-m due" : "mx-m"}>{[when?.text, t.assigneeId ? null : "Together"].filter(Boolean).join(" · ") || t.listName}</span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : <p className="mx-empty">Nothing here</p>}
+            <QuadrantList tiles={q[x.key].map((t) => {
+              const when = t.dueAt ? shortDay(t.dueAt, now, tz, false) : null;
+              return {
+                id: t.id, title: t.title, href: `/tasks/${t.id}?from=${from}`, urgent: Boolean(when?.urgent),
+                meta: [when?.text, t.assigneeId ? null : "Together"].filter(Boolean).join(" · ") || t.listName,
+                bar: t.color ?? (t.assigneeId ? color.get(t.assigneeId) ?? null : null),
+              };
+            })} />
           </section>
         ))}
       </div>
