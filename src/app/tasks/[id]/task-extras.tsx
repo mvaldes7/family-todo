@@ -1,5 +1,5 @@
 "use client";
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef } from "react";
 import { extrasAction, type ExtrasState } from "../extras-actions";
 
 export type ExtrasItem = { id: string; title: string; done: boolean };
@@ -27,12 +27,7 @@ export function TaskExtras({ taskId, items, comments }: { taskId: string; items:
             <button name="op" value="delete-item" className="icon" aria-label={`Delete ${it.title}`} disabled={pending}>✕</button>
           </form>
         ))}
-        <form key={`add-${state.ok ?? 0}`} action={action} className="ci add">
-          <input type="hidden" name="op" value="add-item" />
-          <input type="hidden" name="taskId" value={taskId} />
-          <span className="plus" aria-hidden>＋</span>
-          <input name="title" placeholder="Add item" maxLength={200} aria-label="New checklist item" required />
-        </form>
+        <AddItemForm taskId={taskId} action={action} pending={pending} ok={state.ok ?? 0} />
       </section>
 
       <p className="sec">Comments</p>
@@ -63,5 +58,36 @@ export function TaskExtras({ taskId, items, comments }: { taskId: string; items:
       </section>
       {state.error ? <p className="err detail-err" role="alert">{state.error}</p> : null}
     </>
+  );
+}
+
+/** True when the add field holds something worth saving (not empty / only whitespace). */
+export function canAddItem(raw: string): boolean {
+  return raw.trim().length > 0;
+}
+
+/**
+ * Add-item row. A real <form> with a visible submit button so the iOS Go/Done key and Enter submit it.
+ * Not keyed on state.ok (remounting dropped focus); instead the field is cleared and re-focused after each
+ * successful add so several items can be typed in a row.
+ */
+function AddItemForm({ taskId, action, pending, ok }: { taskId: string; action: (f: FormData) => void; pending: boolean; ok: number }) {
+  const ref = useRef<HTMLInputElement>(null);
+  const wanted = useRef(false);
+  useEffect(() => {
+    if (!wanted.current || !ref.current) return;
+    ref.current.value = "";
+    ref.current.focus();
+  }, [ok]);
+  return (
+    <form action={action} className="ci add"
+      onSubmit={(e) => { if (!canAddItem(ref.current?.value ?? "")) { e.preventDefault(); ref.current?.focus(); return; } wanted.current = true; }}>
+      <input type="hidden" name="op" value="add-item" />
+      <input type="hidden" name="taskId" value={taskId} />
+      <span className="plus" aria-hidden>＋</span>
+      <input ref={ref} name="title" placeholder="Add item" maxLength={200} aria-label="New checklist item"
+        enterKeyHint="done" autoComplete="off" />
+      <button type="submit" className="btn primary sm" disabled={pending}>Add</button>
+    </form>
   );
 }
