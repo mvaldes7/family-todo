@@ -2,7 +2,7 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import type React from "react";
 import { CUSTOM_UNITS, REPEAT_OPTIONS } from "@/lib/recurrence";
-import { blankError, nearLimit } from "@/lib/form-checks";
+import { blankError, canAddItem, nearLimit } from "@/lib/form-checks";
 import { addTaskAction, type AddTaskState } from "./tasks/actions";
 
 type Opt = { id: string; label: string; color?: string };
@@ -15,6 +15,17 @@ export function AddTask({ lists, members, me, defaultListId }: { lists: Opt[]; m
   const [blank, setBlank] = useState<string | null>(null);
   const [len, setLen] = useState(0);
   const [who, setWho] = useState(me);
+  const [items, setItems] = useState<{ key: number; title: string }[]>([]);
+  const [item, setItem] = useState("");
+  const seq = useRef(0);
+  const itemRef = useRef<HTMLInputElement>(null);
+  // Can't nest a form inside the sheet's form, so Enter is handled here (and never submits the task).
+  const addItem = () => {
+    itemRef.current?.focus();
+    if (!canAddItem(item) || items.length >= 50) return;
+    setItems((xs) => [...xs, { key: ++seq.current, title: item.trim() }]);
+    setItem("");
+  };
   const whoColor = members.find((m) => m.id === who)?.color ?? null; // null = Together split
   useEffect(() => {
     if (state.ok) {
@@ -26,7 +37,7 @@ export function AddTask({ lists, members, me, defaultListId }: { lists: Opt[]; m
     <>
       <button type="button" className="fab" aria-label="Add task" onClick={() => dlg.current?.showModal()}>+</button>
       <dialog ref={dlg} className="sheet" aria-label="New task" onClick={(e) => e.target === dlg.current && dlg.current?.close()}>
-        <form ref={formRef} action={action} className={whoColor ? "stack own" : "stack own own-b"} style={whoColor ? ({ "--c": whoColor } as React.CSSProperties) : undefined} noValidate onReset={() => { setRepeat("none"); setWho(me); setBlank(null); setLen(0); }}
+        <form ref={formRef} action={action} className={whoColor ? "stack own" : "stack own own-b"} style={whoColor ? ({ "--c": whoColor } as React.CSSProperties) : undefined} noValidate onReset={() => { setRepeat("none"); setWho(me); setItems([]); setItem(""); setBlank(null); setLen(0); }}
           onSubmit={(e) => { const t = e.currentTarget.elements.namedItem("title") as HTMLInputElement; const m = blankError(t.value, "Title"); setBlank(m); if (m) { e.preventDefault(); t.focus(); } }}>
           <div className="sheet-hd">
             <button type="button" className="link" onClick={() => dlg.current?.close()}>Cancel</button>
@@ -81,6 +92,28 @@ export function AddTask({ lists, members, me, defaultListId }: { lists: Opt[]; m
           <label className="toggle">
             <input type="checkbox" name="urgent" /> <span>Urgent</span>
           </label>
+          <label>
+            Notes
+            <textarea name="notes" placeholder="Add notes" maxLength={2000} rows={3} className="fld-notes" />
+          </label>
+          <fieldset className="new-checklist">
+            <legend>Checklist</legend>
+            {items.map((x) => (
+              <div key={x.key} className="ci">
+                <input type="hidden" name="checklist" value={x.title} />
+                <span className="ck sm" aria-hidden />
+                <span className="t-pending">{x.title}</span>
+                <button type="button" className="icon" aria-label={`Remove "${x.title}"`} onClick={() => setItems((xs) => xs.filter((y) => y.key !== x.key))}>✕</button>
+              </div>
+            ))}
+            <div className="ci add">
+              <span className="plus" aria-hidden>＋</span>
+              <input ref={itemRef} placeholder="Add item" maxLength={200} aria-label="New checklist item" enterKeyHint="done" autoComplete="off"
+                value={item} onChange={(e) => setItem(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); addItem(); } }} />
+              <button type="button" className="btn primary sm" onClick={addItem}>Add</button>
+            </div>
+          </fieldset>
           {state.error ? <p className="err" role="alert">{state.error}</p> : null}
           </div>
         </form>

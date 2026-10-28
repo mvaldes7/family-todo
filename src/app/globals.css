@@ -314,3 +314,8 @@ h2.sec { margin: 0; }
 .mx-more { margin-top: auto; align-self: flex-start; padding: 8px 0 0; min-height: 32px; background: none; border: 0; font: inherit; font-size: 12px; font-weight: 600; color: var(--accent); cursor: pointer; }
 /* Floating + never covers the last card: pages with a FAB get extra bottom room (FAB 60px at 96px). */
 .shell:has(.fab) { padding-bottom: calc(96px + 60px + 16px + env(safe-area-inset-bottom)); }
+/* Add sheet: notes + checklist */
+.stack textarea.fld-notes { font: inherit; font-size: 16px; color: var(--ink); padding: 10px 12px; border: 1px solid #e2e0ec; border-radius: 12px; background: #fff; text-transform: none; letter-spacing: 0; font-weight: 400; resize: vertical; width: 100%; }
+.new-checklist { border: 0; min-width: 0; }
+.new-checklist legend { font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; margin-bottom: 2px; padding: 0; }
+.new-checklist .ci input:not([type=hidden]) { flex: 1; min-width: 0; border: 0; background: none; font: inherit; font-size: 16px; padding: 8px 0; color: inherit; }
