@@ -2,9 +2,15 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useOptimistic, useTransition } from "react";
+import type React from "react";
 import { toggleTaskAction } from "./tasks/actions";
 
 export type TaskRowProps = { id: string; title: string; meta: string; overdue: boolean; done: boolean; ring: string | null; important: boolean };
+
+/** Owner accent bar: 3px left bar in the owner's color (Together = split), faded when done. */
+export function rowClass(ring: string | null, done: boolean): string {
+  return ["t", "own", ring ? null : "own-b", done ? "isdone" : null].filter(Boolean).join(" ");
+}
 
 export function TaskRow({ id, title, meta, overdue, done, ring, important }: TaskRowProps) {
   const [optimisticDone, setDone] = useOptimistic(done);
@@ -18,7 +24,7 @@ export function TaskRow({ id, title, meta, overdue, done, ring, important }: Tas
       await toggleTaskAction(id, !optimisticDone);
     });
   return (
-    <div className="t">
+    <div className={rowClass(ring, optimisticDone)} style={ring ? ({ "--c": ring } as React.CSSProperties) : undefined}>
       <button
         type="button"
         className={optimisticDone ? "ck done" : "ck"}

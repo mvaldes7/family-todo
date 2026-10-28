@@ -33,3 +33,14 @@ export function moveItem(ids: string[], id: string, dir: -1 | 1): string[] {
 export function commentTime(at: Date, tz: string): string {
   return new Intl.DateTimeFormat("en-US", { timeZone: tz, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(at);
 }
+
+/** New-task sheet: checklist titles from the form -> cleaned, blanks dropped, at most 50 (the per-task cap). */
+export function newChecklistTitles(raw: unknown[]): string[] {
+  const out: string[] = [];
+  for (const r of raw) {
+    if (typeof r !== "string" || !r.trim()) continue;
+    out.push(cleanItemTitle(r));
+  }
+  if (out.length > 50) throw new ValidationError("A checklist can have at most 50 items.");
+  return out;
+}

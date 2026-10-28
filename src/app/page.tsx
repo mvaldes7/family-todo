@@ -1,3 +1,4 @@
+import type React from "react";
 import { getAppState } from "@/lib/server/app-state";
 import { withFamily } from "@/lib/server/data";
 import { getLists } from "@/lib/data/lists";
@@ -9,7 +10,7 @@ import { gate } from "./gate";
 import { TaskRow } from "./task-row";
 import { rowProps } from "./task-view";
 import Link from "next/link";
-import { countsLine, safeTimeZone, todayView } from "@/lib/today-sections";
+import { countsLine, headerStats, safeTimeZone, todayView } from "@/lib/today-sections";
 
 export const dynamic = "force-dynamic";
 
@@ -26,13 +27,28 @@ export default async function TodayPage() {
   const groups = groupByAssignee(v.due, members);
   const colorOf = new Map(members.map((m) => [m.userId, m.color]));
   const nothingDue = v.overdue + v.dueToday === 0;
-  const date = new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "long", month: "short", day: "numeric" }).format(now);
+  const fmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-US", { timeZone: tz, ...o }).format(now);
+  const weekday = fmt({ weekday: "long" }), monthDay = fmt({ month: "short", day: "numeric" });
+  const h = headerStats(v);
+  const myColor = colorOf.get(s.user.id) ?? "var(--accent)";
   return (
     <>
-      <header className="hdr">
-        <p className="date">{date}</p>
+      <header className="hdr hx" style={{ "--me": myColor } as React.CSSProperties}>
+        <span className="hx-ring" style={{ "--p": `${h.pct}%` } as React.CSSProperties} aria-hidden />
+        <p className="date"><b>{weekday}</b> · {monthDay}</p>
         <h1>Today</h1>
-        <p className="sub">{countsLine(v)}</p>
+        <p className="sr-only">{countsLine(v)}</p>
+        <div className="hx-stats" aria-hidden>
+          <span className="st st-over"><b>{h.overdue}</b>overdue</span>
+          <span className="st"><b>{h.todo}</b>to do</span>
+          <span className="st st-done"><b>{h.done}</b>done</span>
+          <span className="st-frac">{h.done}/{h.total}</span>
+        </div>
+        {h.total ? (
+          <div className="hx-bar" role="progressbar" aria-label="Done today" aria-valuemin={0} aria-valuemax={h.total} aria-valuenow={h.done} aria-valuetext={`${h.done} of ${h.total} done`}>
+            {h.segments.map((g, i) => <span key={i} className={`pseg ${g.kind}`} style={{ flexGrow: g.weight }} />)}
+          </div>
+        ) : null}
       </header>
       {nothingDue ? (
         <section className="grp today-empty">

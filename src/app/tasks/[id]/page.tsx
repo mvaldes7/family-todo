@@ -1,3 +1,4 @@
+import type React from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getAppState } from "@/lib/server/app-state";
@@ -39,8 +40,9 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
   const due = toLocalInputs(task.dueAt, s.membership.timezone);
   const path = from.split("?")[0];
   const backLabel = BACK_LABELS[path] ?? (path.startsWith("/lists/") ? `${task.listEmoji} ${task.listName}` : "Back");
+  const owner = resolveColor(task.color, task.assigneeId, colors);
   return (
-    <>
+    <div className={owner ? "task-page own" : "task-page own own-b"} style={owner ? ({ "--c": owner } as React.CSSProperties) : undefined}>
       <nav className="back"><Link href={from}>‹ {backLabel}</Link></nav>
       <TaskDetail
         from={from}
@@ -64,6 +66,6 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
             when: commentTime(c.createdAt, s.membership.timezone), mine: c.authorId === s.user.id };
         })}
       />
-    </>
+    </div>
   );
 }

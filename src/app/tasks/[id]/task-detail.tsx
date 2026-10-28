@@ -1,6 +1,7 @@
 "use client";
 import { CUSTOM_UNITS, REPEAT_OPTIONS } from "@/lib/recurrence";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
+import type React from "react";
 import { COLOR_CHOICES, colorName } from "@/lib/task-color";
 import { initial } from "@/lib/format";
 import { blankError, nearLimit } from "@/lib/form-checks";
@@ -13,6 +14,15 @@ export type DetailTask = {
   repeat: string; repeatEvery: number; repeatUnit: "day" | "week" | "month";
 };
 
+/** Set named <select>s in a form to the given values (used after React's post-action form reset). */
+export function syncSelects(form: HTMLFormElement | null, values: Record<string, string>) {
+  if (!form) return;
+  for (const [name, v] of Object.entries(values)) {
+    const el = form.elements.namedItem(name);
+    if (el instanceof HTMLSelectElement && el.value !== v) el.value = v;
+  }
+}
+
 const swatch = (c: string | null) => (c ? { background: c } : undefined);
 
 export function TaskDetail({ task, lists, members, from }: { task: DetailTask; lists: Opt[]; members: Opt[]; from: string }) {
@@ -24,13 +34,26 @@ export function TaskDetail({ task, lists, members, from }: { task: DetailTask; l
   const [repeat, setRepeat] = useState(task.repeat);
   const [blank, setBlank] = useState<string | null>(null);
   const [len, setLen] = useState(task.title.length);
+  const formRef = useRef<HTMLFormElement>(null);
+  // After a successful action React 19 auto-resets the <form>; reset puts each controlled <select>
+  // back on its first <option> ("Never", first member, default color) while our state is unchanged,
+  // so the DOM showed "Never" until reload. Re-sync state from the persisted props and push the
+  // controlled values back into the DOM after every save.
+  const [synced, setSynced] = useState(save.ok);
+  if (save.ok !== synced) { // adjust state during render (no effect cascade)
+    setSynced(save.ok); setRepeat(task.repeat); setAssignee(task.assigneeId ?? "together"); setOverride(task.color ?? "");
+  }
+  useEffect(() => {
+    if (!save.ok) return;
+    syncSelects(formRef.current, { repeat, assignee, color: override });
+  }, [save.ok, repeat, assignee, override]);
   const memberColor = members.find((m) => m.id === assignee)?.color ?? null;
   const shown = override || memberColor; // null = Together split
   const busy = saving || toggling || deleting;
   const error = blank ?? save.error ?? done.error ?? del.error;
   return (
     <>
-      <form id="task-form" action={saveAction} className="detail" noValidate
+      <form id="task-form" ref={formRef} action={saveAction} className={shown ? "detail own" : "detail own own-b"} style={shown ? ({ "--c": shown } as React.CSSProperties) : undefined} noValidate
         onSubmit={(e) => { const t = e.currentTarget.elements.namedItem("title") as HTMLTextAreaElement; const m = blankError(t.value, "Title"); setBlank(m); if (m) { e.preventDefault(); t.focus(); } }}>
         <input type="hidden" name="id" value={task.id} />
         <input type="hidden" name="from" value={from} />

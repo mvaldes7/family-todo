@@ -3,6 +3,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createTask, deleteTask, getTask, setTaskDone, updateTask } from "@/lib/data/tasks";
 import { listMembers } from "@/lib/family";
+import { addChecklistItem } from "@/lib/data/task-extras";
+import { newChecklistTitles } from "@/lib/checklist";
 import { assignedPayload, togetherDonePayload } from "@/lib/push/payload";
 import { assignmentRecipients, togetherCompletionRecipients } from "@/lib/push/recipients";
 import { notifyLater } from "@/lib/server/push";
@@ -30,7 +32,10 @@ export async function addTaskAction(prev: AddTaskState, form: FormData): Promise
         title: form.get("title"), listId: form.get("listId"), assignee: form.get("assignee"),
         dueDate: form.get("dueDate"), dueTime: form.get("dueTime"), important: form.get("important"), urgent: form.get("urgent"),
         repeat: form.get("repeat"), repeatEvery: form.get("repeatEvery"), repeatUnit: form.get("repeatUnit"),
+        notes: form.get("notes"),
       });
+      // Checklist items are inserted in the same withFamily transaction, so a bad item rolls back the task too.
+      for (const title of newChecklistTitles(form.getAll("checklist"))) await addChecklistItem(s, id, title);
       const t = await getTask(s, id);
       return { who: { userId: s.userId, familyId: s.familyId }, actor: m.displayName, id, title: t?.title ?? "", to: assignmentRecipients(s.userId, null, t?.assigneeId ?? null) };
     });
