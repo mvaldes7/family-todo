@@ -287,7 +287,8 @@ h2.sec { margin: 0; }
 .stack.own .title-in { border-bottom: 2px solid var(--c) !important; caret-color: var(--c); }
 .stack.own-b .title-in { border-bottom: 2px solid transparent !important; border-image: linear-gradient(90deg, var(--mike) 50%, var(--emma) 50%) 1 !important; caret-color: var(--accent); }
 /* Matrix: equal quadrants, ≤2 tight cards + Show N more, owner bar per tile, person chip */
-.mxh { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; padding-right: 20px; }
+/* Right padding reserves the header avatar box (.me-link: 14px inset + 44px, ring included) so the chip flows beside it, never under it. */
+.mxh { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; padding-right: 64px; }
 .mxh > div { min-width: 0; }
 .mxh .sub b { color: var(--ink); }
 .who-pick { position: relative; flex: none; margin-bottom: 2px; z-index: 6; }
@@ -319,3 +320,8 @@ h2.sec { margin: 0; }
 .new-checklist { border: 0; min-width: 0; }
 .new-checklist legend { font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; margin-bottom: 2px; padding: 0; }
 .new-checklist .ci input:not([type=hidden]) { flex: 1; min-width: 0; border: 0; background: none; font: inherit; font-size: 16px; padding: 8px 0; color: inherit; }
+/* QA PR30: add sheet at 360x740 — header pinned (sticky inside its own row), body children never squish,
+   focused fields scroll clear of the bottom edge; dvh tracks the on-screen keyboard (viewport interactive-widget). */
+.sheet .sheet-hd { position: sticky; top: 0; z-index: 1; background: #fff; }
+.sheet-body > * { flex-shrink: 0; }
+.sheet-body { scroll-padding-bottom: calc(24px + env(safe-area-inset-bottom)); }

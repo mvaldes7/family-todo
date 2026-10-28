@@ -18,5 +18,5 @@ test("sheet body scrolls internally and clears the bottom safe area", () => {
   assert.match(css, /\.sheet-body \{[^}]*min-height: 0; overflow-y: auto; overscroll-behavior: contain;[^}]*env\(safe-area-inset-bottom\)/);
 });
 test("add-task: header outside the scrolling body", () => {
-  assert.match(addTask, /<\/div>\s*<div className="sheet-body">\s*<input name="title"/);
+  assert.match(addTask, /<\/div>\s*<div className="sheet-body"[^>]*>\s*<input name="title"/);
 });
