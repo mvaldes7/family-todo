@@ -10,6 +10,7 @@ import { bucket, EVERYONE, forPerson, parseRange, RANGES, shortDay, type Range }
 import { AddTask } from "../add-task";
 import { gate } from "../gate";
 import { TaskRow } from "../task-row";
+import { SearchItem, SearchScope, SearchSection } from "./search";
 import { safeTimeZone, sectionize, todoLine } from "@/lib/today-sections";
 
 export const dynamic = "force-dynamic";
@@ -37,8 +38,8 @@ export default async function MyTasksPage({ searchParams }: { searchParams: SP }
     const when = t.completedAt ? shortDay(t.completedAt, now, tz, false) : t.dueAt ? shortDay(t.dueAt, now, tz, true) : null;
     const meta = t.completedAt ? when!.text : [when?.text, t.repeat ? "↻" : null, checklistLabel(t.checklistDone, t.checklistTotal), t.listName].filter(Boolean).join(" · ");
     return (
-      <TaskRow key={t.id} id={t.id} title={t.title} meta={meta} overdue={Boolean(when?.urgent)} done={Boolean(t.completedAt)}
-        ring={t.color ?? (t.assigneeId ? color.get(t.assigneeId) ?? null : null)} important={t.important} />
+      <SearchItem key={t.id} title={t.title} notes={t.notes}><TaskRow id={t.id} title={t.title} meta={meta} overdue={Boolean(when?.urgent)} done={Boolean(t.completedAt)}
+        ring={t.color ?? (t.assigneeId ? color.get(t.assigneeId) ?? null : null)} important={t.important} /></SearchItem>
     );
   };
   return (
@@ -57,16 +58,19 @@ export default async function MyTasksPage({ searchParams }: { searchParams: SP }
           <Link key={r.key} href={href(who, r.key)} className={range === r.key ? "chip on" : "chip"} aria-current={range === r.key ? "page" : undefined}>{r.label}</Link>
         ))}
       </nav>
+      <SearchScope>
       {sections.length ? sections.map((sec) => (
-        <div key={sec.key} className={`day-sec day-${sec.key}`} role="region" aria-label={sec.label}>
-          <h2 className="sec">{sec.label} · {sec.tasks.length}{sec.range ? <span className="sec-range"> · {sec.range}</span> : null}</h2>
-          <section className="grp">{sec.tasks.map(row)}</section>
-        </div>
+        <SearchSection key={sec.key} className={`day-sec day-${sec.key}`} label={sec.label} items={sec.tasks}
+          head={(n) => <h2 className="sec">{sec.label} · {n}{sec.range ? <span className="sec-range"> · {sec.range}</span> : null}</h2>}>
+          {sec.tasks.map(row)}
+        </SearchSection>
       )) : (
         <section className="grp"><p className="empty">Nothing due{range === "all" ? "" : range === "today" ? " today" : " this week"}.</p></section>
       )}
-      <p className="sec">Done · {b.done.length}</p>
-      <section className="grp">{b.done.length ? b.done.map(row) : <p className="empty">Nothing done yet.</p>}</section>
+      <SearchSection items={b.done} head={(n) => <p className="sec">Done · {n}</p>} empty={<p className="empty">Nothing done yet.</p>}>
+        {b.done.map(row)}
+      </SearchSection>
+      </SearchScope>
       <AddTask
         lists={lists.map((l) => ({ id: l.id, label: `${l.emoji} ${l.name}` }))}
         members={members.map((m) => ({ id: m.userId, label: m.displayName, color: m.color }))}

@@ -3,7 +3,7 @@ import { withFamily } from "@/lib/server/data";
 import { getLists } from "@/lib/data/lists";
 import { getOpenTasks } from "@/lib/data/tasks";
 import { listMembers } from "@/lib/family";
-import { pickPerson, placeTasks, QUADRANTS } from "@/lib/matrix";
+import { byDueAsc, pickPerson, placeTasks, QUADRANTS } from "@/lib/matrix";
 import { shortDay } from "@/lib/my-tasks";
 import { safeTimeZone } from "@/lib/today-sections";
 import { AddTask } from "../add-task";
@@ -39,7 +39,7 @@ export default async function PrioritiesPage({ searchParams }: { searchParams: P
           <section key={x.key} className={`mx-q mx-${x.key}`} aria-label={`${x.n}. ${x.label}`}>
             <h2 className="mx-h"><span className="mx-n" aria-hidden>{x.n}</span><span className="mx-l">{x.label}</span> <span className="mx-c">{q[x.key].length}</span></h2>
             <p className="mx-hint">{x.hint}</p>
-            <QuadrantList tiles={q[x.key].map((t) => {
+            <QuadrantList tiles={byDueAsc(q[x.key]).map((t) => {
               const when = t.dueAt ? shortDay(t.dueAt, now, tz, false) : null;
               return {
                 id: t.id, title: t.title, href: `/tasks/${t.id}?from=${from}`, urgent: Boolean(when?.urgent),

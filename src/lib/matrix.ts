@@ -31,8 +31,7 @@ export function pickPerson(raw: unknown, memberIds: string[], me: string): strin
   return typeof raw === "string" && memberIds.includes(raw) ? raw : me;
 }
 
-/** Matrix quadrant: the first `max` tiles unless expanded; `hidden` = how many the toggle reveals. */
-export function visibleTiles<T>(tiles: T[], max: number, expanded: boolean): { shown: T[]; hidden: number } {
-  const hidden = Math.max(0, tiles.length - max);
-  return { shown: expanded || !hidden ? tiles : tiles.slice(0, max), hidden };
+/** Quadrant order: due date ascending, undated last; ties keep input order (stable sort). */
+export function byDueAsc<T extends { dueAt: Date | null }>(tasks: T[]): T[] {
+  return [...tasks].sort((a, b) => (a.dueAt ? a.dueAt.getTime() : Infinity) - (b.dueAt ? b.dueAt.getTime() : Infinity) || 0);
 }
