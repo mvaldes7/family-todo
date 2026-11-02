@@ -328,7 +328,7 @@ h2.sec { margin: 0; }
 .sheet-body { scroll-padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
 
 /* Save toast (task detail): bottom-center pill above the home indicator; JS lifts it above the iOS keyboard. */
-.toast-wrap { position: fixed; bottom: calc(max(env(safe-area-inset-bottom), 0px) + 16px); left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); display: flex; flex-direction: column-reverse; align-items: center; gap: 6px; pointer-events: none; z-index: 30; }
+.toast-wrap { position: fixed; bottom: calc(var(--toast-nav, 0px) + max(env(safe-area-inset-bottom), 0px) + var(--toast-gap)); left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); display: flex; flex-direction: column-reverse; align-items: center; gap: 6px; pointer-events: none; z-index: 30; }
 .toast { max-width: 456px; padding: 8px 14px; border-radius: 12px; background: var(--ink); color: #fff; font-size: 14px; font-weight: 600; box-shadow: 0 6px 18px rgba(29,27,46,.18); border-left: 4px solid var(--c, var(--accent)); opacity: 0; transition: opacity .25s ease; }
 .toast:empty { padding: 0; border: 0; box-shadow: none; }
 .toast.show { opacity: 1; }
@@ -347,3 +347,20 @@ h2.sec { margin: 0; }
 .add-pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .btn.outline { background: transparent; color: var(--accent); border: 1px solid var(--accent); box-shadow: none; }
 .btn.outline:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* QA PR35 lows: the save toast sits above the bottom nav (desktop and mobile) and never covers content.
+   --toast-nav is the tab bar height when one is rendered; the detail page reserves toast + gap + nav at its end.
+   JS keyboardLift still translates the wrap above the iOS keyboard. */
+:root { --toast-h: 40px; --toast-gap: 12px; --toast-nav: 0px; }
+body:has(.tabbar) { --toast-nav: var(--nav-h); }
+.shell:has(.task-page) { padding-bottom: calc(var(--toast-nav) + var(--toast-h) + var(--toast-gap) * 2 + env(safe-area-inset-bottom)); }
+html:has(.task-page) { scroll-padding-bottom: calc(var(--toast-nav) + var(--toast-h) + var(--toast-gap) * 2 + env(safe-area-inset-bottom)); }
+.toast { min-height: 0; max-height: var(--toast-h); box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Notes (detail + add sheet): clean focus like .title-in, no dark box or browser ring; 1px hairline in the person's color. */
+.notes, .stack textarea.fld-notes { -webkit-tap-highlight-color: transparent; -webkit-appearance: none; appearance: none; outline: none; box-shadow: none; caret-color: var(--c, var(--accent)); }
+.notes { border: 0; border-bottom: 1px solid transparent; border-radius: 0; }
+.notes:focus, .notes:focus-visible { outline: none; box-shadow: none; border-bottom-color: var(--c, var(--accent)); }
+.own-b .notes:focus, .own-b .notes:focus-visible { border-bottom-color: var(--accent); }
+.stack textarea.fld-notes:focus, .stack textarea.fld-notes:focus-visible { outline: none; box-shadow: none; border-color: var(--c, var(--accent)); }
+.stack.own-b textarea.fld-notes:focus, .stack.own-b textarea.fld-notes:focus-visible { border-color: var(--accent); }

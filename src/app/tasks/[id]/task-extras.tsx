@@ -143,7 +143,10 @@ function AddItemForm({ taskId }: { taskId: string }) {
  */
 function ChecklistTitle({ title, done }: { title: string; done: boolean }) {
   const lastSent = useRef<string | null>(null);
+  // Set by Escape so the blur it triggers is a no-op; cleared on the next focus.
+  const cancelled = useRef(false);
   const commit = (el: HTMLInputElement) => {
+    if (cancelled.current) return;
     const d = decideRename(el.value, title, lastSent.current);
     if (d === "revert") { el.value = title; return; }
     if (d === "none") return;
@@ -153,9 +156,17 @@ function ChecklistTitle({ title, done }: { title: string; done: boolean }) {
   };
   return (
     <input name="title" defaultValue={title} maxLength={200} aria-label="Checklist item" className={done ? "strike" : undefined}
+      onFocus={() => { cancelled.current = false; }}
       onKeyDown={(e) => {
-        if (e.key === "Enter") { e.preventDefault(); commit(e.currentTarget); }
-        else if (e.key === "Escape") { e.preventDefault(); e.currentTarget.value = title; e.currentTarget.blur(); }
+        if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); commit(e.currentTarget); }
+        else if (e.key === "Escape") {
+          // Revert synchronously and mark cancelled BEFORE blur(): blur() dispatches onBlur immediately.
+          e.preventDefault(); e.stopPropagation();
+          const el = e.currentTarget;
+          el.value = title;
+          cancelled.current = true;
+          el.blur();
+        }
       }}
       onBlur={(e) => commit(e.currentTarget)} />
   );

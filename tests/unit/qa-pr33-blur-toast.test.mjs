@@ -31,7 +31,7 @@ test("checklist title submits via the rename-item submitter on Enter and blur; E
   assert.match(src, /requestSubmit\(btn \?\? undefined\)/);
   assert.match(src, /button\[value="rename-item"\]/);
   assert.match(src, /onBlur=\{\(e\) => commit\(e\.currentTarget\)\}/);
-  assert.match(src, /e\.key === "Escape"[^\n]*value = title/);
+  assert.match(src, /e\.key === "Escape"[\s\S]{0,300}value = title/);
 });
 test("keyboard lift follows the visual viewport bottom", () => {
   assert.equal(keyboardLift(740, 740, 0), 0);
