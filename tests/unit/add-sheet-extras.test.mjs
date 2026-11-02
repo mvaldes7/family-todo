@@ -38,7 +38,7 @@ test("detail checklist on a just-created task: real server id (no temp id), Ente
   const x = read("app/tasks/[id]/task-extras.tsx");
   assert.match(x, /fd\.set\("taskId", taskId\)/);
   assert.match(x, /<form onSubmit=\{onSubmit\} className="ci add">/, "real form: Enter and a mouse click on Add both fire onSubmit");
-  assert.match(x, /<button type="submit" className="btn primary sm">Add<\/button>/);
+  assert.match(x, /<button type="submit" className="btn outline sm">Add<\/button>/);
   assert.match(x, /e\.preventDefault\(\);\s*ref\.current\?\.focus\(\);/);
   // Notes on the detail page are part of the task form and saved by saveTaskAction.
   assert.match(read("app/tasks/[id]/task-detail.tsx"), /<textarea name="notes"/);

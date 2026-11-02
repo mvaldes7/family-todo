@@ -129,7 +129,7 @@ function AddItemForm({ taskId }: { taskId: string }) {
         <input ref={ref} name="title" placeholder="Add item" maxLength={200} aria-label="New checklist item"
           enterKeyHint="done" autoComplete="off" value={text} onChange={(e) => setText(e.target.value)}
           aria-invalid={!!error} />
-        <button type="submit" className="btn primary sm">Add</button>
+        <button type="submit" className="btn outline sm">Add</button>
       </form>
       {error ? <p className="err" role="alert">{error}</p> : null}
     </>
