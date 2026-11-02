@@ -19,7 +19,7 @@ test("add sheet: Notes textarea + checklist (Enter or Add click, enterKeyHint=do
   assert.match(s, /<input type="hidden" name="checklist" value=\{x\.title\} \/>/);
   assert.match(s, /enterKeyHint="done"/);
   assert.match(s, /if \(e\.key === "Enter" && !e\.nativeEvent\.isComposing\) \{ e\.preventDefault\(\); addItem\(\); \}/, "Enter adds an item, never submits the task");
-  assert.match(s, /<button type="button" className="btn primary sm" onClick=\{addItem\}>Add<\/button>/);
+  assert.match(s, /<button type="button" className="btn outline sm" onClick=\{addItem\}>Add<\/button>/);
   assert.match(s, /const addItem = \(\) => \{\s*itemRef\.current\?\.focus\(\);/);
   assert.match(s, /setItems\(\[\]\); setItem\(""\);/, "reset after create clears the draft checklist");
   assert.equal((s.match(/<form/g) ?? []).length, 1, "no nested <form> inside the sheet");

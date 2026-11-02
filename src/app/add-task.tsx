@@ -14,6 +14,7 @@ export function AddTask({ lists, members, me, defaultListId }: { lists: Opt[]; m
   const [repeat, setRepeat] = useState("none");
   const [blank, setBlank] = useState<string | null>(null);
   const [len, setLen] = useState(0);
+  const [hasText, setHasText] = useState(false); // header Add is dimmed until the trimmed title is non-empty
   const [who, setWho] = useState(me);
   const [items, setItems] = useState<{ key: number; title: string }[]>([]);
   const [item, setItem] = useState("");
@@ -40,16 +41,16 @@ export function AddTask({ lists, members, me, defaultListId }: { lists: Opt[]; m
     <>
       <button type="button" className="fab" aria-label="Add task" onClick={() => dlg.current?.showModal()}>+</button>
       <dialog ref={dlg} className="sheet" aria-label="New task" onClick={(e) => e.target === dlg.current && dlg.current?.close()}>
-        <form ref={formRef} action={action} className={whoColor ? "stack own" : "stack own own-b"} style={whoColor ? ({ "--c": whoColor } as React.CSSProperties) : undefined} noValidate onReset={() => { setRepeat("none"); setWho(me); setItems([]); setItem(""); setBlank(null); setLen(0); }}
+        <form ref={formRef} action={action} className={whoColor ? "stack own" : "stack own own-b"} style={whoColor ? ({ "--c": whoColor } as React.CSSProperties) : undefined} noValidate onReset={() => { setRepeat("none"); setWho(me); setItems([]); setItem(""); setBlank(null); setLen(0); setHasText(false); }}
           onSubmit={(e) => { const t = e.currentTarget.elements.namedItem("title") as HTMLInputElement; const m = blankError(t.value, "Title"); setBlank(m); if (m) { e.preventDefault(); t.focus(); } }}>
           <div className="sheet-hd">
             <button type="button" className="link" onClick={() => dlg.current?.close()}>Cancel</button>
             <b>New task</b>
-            <button type="submit" className="link strong" disabled={pending}>{pending ? "Adding…" : "Add"}</button>
+            <button type="submit" className="add-pill" disabled={pending || !hasText}>{pending ? "Adding…" : "Add"}</button>
           </div>
           <div className="sheet-body" onFocus={keepInView}>
           <input name="title" placeholder="What needs doing?" aria-label="Title" required maxLength={200} autoComplete="off" className="title-in"
-            aria-invalid={!!blank} onInput={(e) => { setLen(e.currentTarget.value.length); setBlank(null); }} />
+            aria-invalid={!!blank} onInput={(e) => { setLen(e.currentTarget.value.length); setHasText(e.currentTarget.value.trim() !== ""); setBlank(null); }} />
           {nearLimit(len, 200) ? <p className="count" aria-live="polite">{nearLimit(len, 200)}</p> : null}
           {blank ? <p className="err" role="alert">{blank}</p> : null}
           <label>
@@ -114,7 +115,7 @@ export function AddTask({ lists, members, me, defaultListId }: { lists: Opt[]; m
               <input ref={itemRef} placeholder="Add item" maxLength={200} aria-label="New checklist item" enterKeyHint="done" autoComplete="off"
                 value={item} onChange={(e) => setItem(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); addItem(); } }} />
-              <button type="button" className="btn primary sm" onClick={addItem}>Add</button>
+              <button type="button" className="btn outline sm" onClick={addItem}>Add</button>
             </div>
           </fieldset>
           {state.error ? <p className="err" role="alert">{state.error}</p> : null}

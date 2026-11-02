@@ -12,6 +12,7 @@ import { safeNext } from "@/lib/validate";
 import { gate } from "../../gate";
 import { TaskDetail } from "./task-detail";
 import { TaskExtras } from "./task-extras";
+import { SaveToast } from "../../save-toast";
 import { getChecklist, getComments } from "@/lib/data/task-extras";
 import { commentTime } from "@/lib/checklist";
 import { initial } from "@/lib/format";
@@ -43,6 +44,7 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
   const owner = resolveColor(task.color, task.assigneeId, colors);
   return (
     <div className={owner ? "task-page own" : "task-page own own-b"} style={owner ? ({ "--c": owner } as React.CSSProperties) : undefined}>
+      <SaveToast />
       <nav className="back"><Link href={from}>‹ {backLabel}</Link></nav>
       <TaskDetail
         from={from}
