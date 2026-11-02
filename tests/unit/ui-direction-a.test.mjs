@@ -2,7 +2,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { visibleTiles } from "../../src/lib/matrix.ts";
 const read = (p) => readFileSync(new URL(`../../src/${p}`, import.meta.url), "utf8");
 const css = read("app/globals.css");
 
@@ -27,15 +26,10 @@ test("Today header: uppercase date, big title, stats from headerStats, ring, acc
   assert.match(css, /\.pseg\.done \{ background: var\(--me[^}]*\} \.pseg\.over \{ background: #e5484d; \}/);
 });
 
-test("matrix: at most 2 tiles until expanded; hidden count for the toggle", () => {
-  const five = [1, 2, 3, 4, 5];
-  assert.deepEqual(visibleTiles(five, 2, false), { shown: [1, 2], hidden: 3 });
-  assert.deepEqual(visibleTiles(five, 2, true), { shown: five, hidden: 3 });
-  assert.deepEqual(visibleTiles([1, 2], 2, false), { shown: [1, 2], hidden: 0 });
-  assert.deepEqual(visibleTiles([], 2, false), { shown: [], hidden: 0 });
+test("matrix: Show more is gone; every tile renders in a scrolling list", () => {
   const list = read("app/matrix/quadrant-list.tsx");
-  assert.match(list, /aria-expanded=\{open\}/);
-  assert.match(list, /`Show \$\{hidden\} more`/);
+  assert.doesNotMatch(list, /Show \$\{hidden\} more|aria-expanded/);
+  assert.match(list, /tiles\.map\(/);
 });
 
 test("matrix CSS: equal rows, no colored top borders, 2-line clamp, chip, FAB room", () => {
