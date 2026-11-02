@@ -19,3 +19,13 @@ test("checklist Add is an outline button (1px accent border, no fill); Enter sti
   assert.match(src, /itemRef\.current\?\.focus\(\);/);
   assert.match(css, /\.sheet \.sheet-hd \{ position: sticky; top: 0;/);
 });
+test("task detail checklist Add shares the same outline class (not a filled pill); tap target + Enter/focus unchanged", () => {
+  const detail = readFileSync(new URL("../../src/app/tasks/[id]/task-extras.tsx", import.meta.url), "utf8");
+  const add = detail.slice(detail.indexOf("function AddItemForm"));
+  assert.match(add, /<button type="submit" className="btn outline sm">Add<\/button>/);
+  assert.doesNotMatch(add, /className="btn primary sm">Add</);
+  assert.match(add, /<form onSubmit=\{onSubmit\} className="ci add">/);
+  assert.match(add, /enterKeyHint="done"/);
+  assert.match(add, /e\.preventDefault\(\);\s*ref\.current\?\.focus\(\);/);
+  assert.doesNotMatch(css, /\.btn\.outline[^{]*\{[^}]*(min-height|padding|height)/, "outline only restyles; size comes from .btn.sm");
+});
