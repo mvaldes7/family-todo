@@ -4,6 +4,7 @@ import { TabBar } from "./tab-bar";
 import { isAuthConfigured } from "@/lib/config";
 import { getAppState } from "@/lib/server/app-state";
 import { MeLink } from "./me-link";
+import { accentVars } from "@/lib/accent";
 
 export const metadata: Metadata = {
   title: "Family To-Do",
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
   },
   appleWebApp: { title: "Family To-Do", capable: true, statusBarStyle: "default" },
 };
-export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", interactiveWidget: "resizes-content", themeColor: "#5b4cf0" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", interactiveWidget: "resizes-content", themeColor: "#3b7bf6" };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   // Signed out (including /sign-in and 404s) -> no bottom nav. Session lookup is cached per request.
@@ -22,7 +23,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const signedIn = Boolean(state && state.kind !== "signed-out" && state.kind !== "not-configured");
   const me = state?.kind === "ready" ? state.membership : null;
   return (
-    <html lang="en">
+    <html lang="en" style={accentVars(me?.color) as React.CSSProperties}>
       <body>
         <main className="shell">{me ? <MeLink name={me.displayName} color={me.color} /> : null}{children}</main>
         <TabBar signedIn={signedIn} />

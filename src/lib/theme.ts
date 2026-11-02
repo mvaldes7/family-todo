@@ -1,6 +1,6 @@
 // Colors from the mockups (/mockups/family-todo).
 export const theme = {
-  accent: "#5b4cf0",
+  accent: "#3b7bf6",
   bg: "#f7f7fb",
   ink: "#1d1b2e",
   muted: "#8d8aa0",
