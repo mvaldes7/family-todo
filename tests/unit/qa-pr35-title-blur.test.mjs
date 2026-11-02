@@ -32,7 +32,7 @@ test("renameTaskAction / renameTask update only the title", () => {
   assert.match(data, /update tasks set title = \$3, updated_at = now\(\) where id = \$2 and family_id = \$1/);
 });
 test("checklist Add item input uses the clean title-in focus style", () => {
-  assert.match(read("app/tasks/[id]/task-extras.tsx"), /aria-label="New checklist item" className="title-in"/);
+  assert.match(read("app/tasks/[id]/task-extras.tsx"), /aria-label="New checklist item" className="title-in( ci-add-in)?"/);
   const css = read("app/globals.css");
   assert.match(css, /\.title-in:focus, [^{]*\{ outline: none; box-shadow: inset 0 -1px 0 var\(--c, var\(--accent\)\); \}/);
   assert.match(css, /\.title-in:focus-visible/);

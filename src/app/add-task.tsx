@@ -112,7 +112,7 @@ export function AddTask({ lists, members, me, defaultListId }: { lists: Opt[]; m
             ))}
             <div className="ci add">
               <span className="plus" aria-hidden>＋</span>
-              <input ref={itemRef} placeholder="Add item" maxLength={200} aria-label="New checklist item" enterKeyHint="done" autoComplete="off"
+              <input ref={itemRef} placeholder="Add item" maxLength={200} aria-label="New checklist item" className="ci-add-in" enterKeyHint="done" autoComplete="off"
                 value={item} onChange={(e) => setItem(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); addItem(); } }} />
               <button type="button" className="btn outline sm" onClick={addItem}>Add</button>

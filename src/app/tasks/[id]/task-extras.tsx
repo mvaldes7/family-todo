@@ -126,7 +126,7 @@ function AddItemForm({ taskId }: { taskId: string }) {
       ))}
       <form onSubmit={onSubmit} className="ci add">
         <span className="plus" aria-hidden>＋</span>
-        <input ref={ref} name="title" placeholder="Add item" maxLength={200} aria-label="New checklist item" className="title-in"
+        <input ref={ref} name="title" placeholder="Add item" maxLength={200} aria-label="New checklist item" className="title-in ci-add-in"
           enterKeyHint="done" autoComplete="off" value={text} onChange={(e) => setText(e.target.value)}
           aria-invalid={!!error} />
         <button type="submit" className="btn outline sm">Add</button>
