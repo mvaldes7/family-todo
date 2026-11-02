@@ -58,5 +58,5 @@ test("detail + add sheet: owner title bar, tinted cards, selected-person bar, co
   assert.match(add, /onChange=\{\(\) => setWho\(m\.id\)\}/);
   assert.match(add, /setWho\(me\)/, "reset restores the default person");
   assert.match(css, /\.stack\.own \.seg-in input:checked \+ span \{ box-shadow: inset 3px 0 0 var\(--c\)/);
-  assert.match(css, /\.stack\.own \.title-in \{ border-bottom: 2px solid var\(--c\) !important;/);
+  assert.match(css, /\.stack\.own \.title-in \{ caret-color: var\(--c\); \}/);
 });
