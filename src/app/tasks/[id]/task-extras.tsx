@@ -1,6 +1,7 @@
 "use client";
-import { useActionState, useRef, useState, useTransition, type FormEvent } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { canAddItem } from "@/lib/form-checks";
+import { reportSave } from "@/lib/save-toast";
 import { extrasAction, type ExtrasState } from "../extras-actions";
 
 export type ExtrasItem = { id: string; title: string; done: boolean };
@@ -8,6 +9,8 @@ export type ExtrasComment = { id: string; author: string; authorColor: string | 
 
 export function TaskExtras({ taskId, items, comments }: { taskId: string; items: ExtrasItem[]; comments: ExtrasComment[] }) {
   const [state, action, pending] = useActionState<ExtrasState, FormData>(extrasAction, {});
+  // Save toast for checklist toggle/rename/move/delete and comments (each result is a fresh object).
+  useEffect(() => { reportSave(state); }, [state]);
   const done = items.filter((i) => i.done).length;
   return (
     <>
@@ -85,9 +88,12 @@ function AddItemForm({ taskId }: { taskId: string }) {
       try {
         const fd = new FormData();
         fd.set("op", "add-item"); fd.set("taskId", taskId); fd.set("title", item.title);
-        msg = (await extrasAction({}, fd)).error ?? null;
+        const res = await extrasAction({}, fd);
+        msg = res.error ?? null;
+        reportSave(res);
       } catch {
         msg = "Couldn't save. Check your connection and try again.";
+        reportSave({ error: msg });
       }
       if (msg) {
         setError(`"${item.title}" wasn't added: ${msg}`);

@@ -326,3 +326,12 @@ h2.sec { margin: 0; }
 .sheet .sheet-hd { position: sticky; top: 0; z-index: 1; background: #fff; }
 .sheet-body > * { flex-shrink: 0; }
 .sheet-body { scroll-padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+
+/* Save toast (task detail): top of the visual viewport under the safe area, above keyboard and FAB. */
+.toast-wrap { position: fixed; top: calc(env(safe-area-inset-top) + 10px); left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; z-index: 30; }
+.toast { max-width: 456px; padding: 8px 14px; border-radius: 12px; background: var(--ink); color: #fff; font-size: 14px; font-weight: 600; box-shadow: 0 6px 18px rgba(29,27,46,.18); border-left: 4px solid var(--c, var(--accent)); opacity: 0; transition: opacity .25s ease; }
+.toast:empty { padding: 0; border: 0; box-shadow: none; }
+.toast.show { opacity: 1; }
+.toast.error { background: #fff1f1; color: #b4232a; border-left-color: #e5484d; }
+@media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+

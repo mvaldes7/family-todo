@@ -5,6 +5,7 @@ import type React from "react";
 import { COLOR_CHOICES, colorName } from "@/lib/task-color";
 import { initial } from "@/lib/format";
 import { blankError, nearLimit } from "@/lib/form-checks";
+import { reportSave } from "@/lib/save-toast";
 import { completeTaskAction, deleteTaskAction, saveTaskAction, type SaveTaskState } from "../actions";
 
 type Opt = { id: string; label: string; color?: string };
@@ -47,6 +48,8 @@ export function TaskDetail({ task, lists, members, from }: { task: DetailTask; l
     if (!save.ok) return;
     syncSelects(formRef.current, { repeat, assignee, color: override });
   }, [save.ok, repeat, assignee, override]);
+  // Save toast: each saveTaskAction result is a fresh object; report successes and validation errors.
+  useEffect(() => { reportSave(save); }, [save]);
   const memberColor = members.find((m) => m.id === assignee)?.color ?? null;
   const shown = override || memberColor; // null = Together split
   const busy = saving || toggling || deleting;
