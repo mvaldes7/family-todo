@@ -60,7 +60,7 @@ test("all detail save paths report results; toast is always mounted with live re
   assert.match(toast, /role="alert"/);
   assert.match(toast, /visualViewport/);
   const css = read("app/globals.css");
-  assert.match(css, /\.toast-wrap \{ position: fixed; bottom: calc\(max\(env\(safe-area-inset-bottom\), 0px\) \+ 16px\)/);
+  assert.match(css, /\.toast-wrap \{ position: fixed; bottom: calc\(var\(--toast-nav, 0px\) \+ max\(env\(safe-area-inset-bottom\), 0px\) \+ var\(--toast-gap\)\)/);
   assert.doesNotMatch(css, /\.toast-wrap \{[^}]*\btop:/);
   assert.match(css, /prefers-reduced-motion: reduce\) \{ \.toast \{ transition: none; \}/);
   assert.match(css, /\.toast-wrap \{[^}]*z-index: 30/);
