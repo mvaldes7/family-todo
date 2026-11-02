@@ -48,3 +48,8 @@ export function reportSave(result: { ok?: number; error?: string } | null | unde
   if (t && typeof window !== "undefined") window.dispatchEvent(new CustomEvent<Toast>(EVENT, { detail: t }));
 }
 export const SAVE_EVENT = EVENT;
+
+/** Pixels between the layout viewport's bottom and the visual viewport's bottom (iOS keyboard), never negative. */
+export function keyboardLift(innerHeight: number, vvHeight: number, vvOffsetTop: number): number {
+  return Math.max(0, Math.round(innerHeight - vvHeight - vvOffsetTop));
+}

@@ -2,6 +2,7 @@
 import { useActionState, useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { canAddItem } from "@/lib/form-checks";
 import { reportSave } from "@/lib/save-toast";
+import { decideRename } from "@/lib/rename-blur";
 import { extrasAction, type ExtrasState } from "../extras-actions";
 
 export type ExtrasItem = { id: string; title: string; done: boolean };
@@ -24,8 +25,7 @@ export function TaskExtras({ taskId, items, comments }: { taskId: string; items:
             {/* First submit button = what Enter in the title field triggers. */}
             <button name="op" value="rename-item" hidden tabIndex={-1} aria-hidden />
             <button name="op" value="check-item" className={it.done ? "ck sm done" : "ck sm"} aria-label={it.done ? `Uncheck ${it.title}` : `Check ${it.title}`} disabled={pending} />
-            <input name="title" defaultValue={it.title} maxLength={200} aria-label="Checklist item" className={it.done ? "strike" : undefined}
-              onBlur={(e) => { if (e.target.value.trim() !== it.title) e.target.form?.requestSubmit(); }} />
+            <ChecklistTitle title={it.title} done={it.done} />
             <button name="op" value="up-item" className="icon" aria-label="Move up" disabled={pending || i === 0}>↑</button>
             <button name="op" value="down-item" className="icon" aria-label="Move down" disabled={pending || i === items.length - 1}>↓</button>
             <button name="op" value="delete-item" className="icon" aria-label={`Delete ${it.title}`} disabled={pending}>✕</button>
@@ -133,5 +133,30 @@ function AddItemForm({ taskId }: { taskId: string }) {
       </form>
       {error ? <p className="err" role="alert">{error}</p> : null}
     </>
+  );
+}
+
+/**
+ * Checklist item title: Enter or blur commits through the form's rename-item submitter (so the action
+ * gets op=rename-item and the save toast fires). Empty reverts, unchanged does nothing, Escape cancels.
+ * lastSent guards the Enter-then-blur double save.
+ */
+function ChecklistTitle({ title, done }: { title: string; done: boolean }) {
+  const lastSent = useRef<string | null>(null);
+  const commit = (el: HTMLInputElement) => {
+    const d = decideRename(el.value, title, lastSent.current);
+    if (d === "revert") { el.value = title; return; }
+    if (d === "none") return;
+    lastSent.current = el.value.trim();
+    const btn = el.form?.querySelector<HTMLButtonElement>('button[value="rename-item"]');
+    el.form?.requestSubmit(btn ?? undefined);
+  };
+  return (
+    <input name="title" defaultValue={title} maxLength={200} aria-label="Checklist item" className={done ? "strike" : undefined}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") { e.preventDefault(); commit(e.currentTarget); }
+        else if (e.key === "Escape") { e.preventDefault(); e.currentTarget.value = title; e.currentTarget.blur(); }
+      }}
+      onBlur={(e) => commit(e.currentTarget)} />
   );
 }
