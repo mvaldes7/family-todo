@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createTask, deleteTask, getTask, setTaskDone, updateTask } from "@/lib/data/tasks";
+import { createTask, deleteTask, getTask, renameTask, setTaskDone, updateTask } from "@/lib/data/tasks";
 import { listMembers } from "@/lib/family";
 import { addChecklistItem } from "@/lib/data/task-extras";
 import { newChecklistTitles } from "@/lib/checklist";
@@ -101,4 +101,16 @@ export async function deleteTaskAction(_: SaveTaskState, form: FormData): Promis
   }
   revalidatePath("/", "layout");
   redirect(safeNext(form.get("from")));
+}
+
+/** Detail title saved on blur/Enter: updates only the title (other unsaved fields stay unsaved). */
+export async function renameTaskAction(prev: SaveTaskState, form: FormData): Promise<SaveTaskState> {
+  try {
+    await withFamily((s) => renameTask(s, form.get("id"), form.get("title")));
+  } catch (e) {
+    if (e instanceof ValidationError) return { error: e.message };
+    throw e;
+  }
+  revalidatePath("/", "layout");
+  return { ok: (prev.ok ?? 0) + 1 };
 }

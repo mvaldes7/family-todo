@@ -1,12 +1,13 @@
 "use client";
 import { CUSTOM_UNITS, REPEAT_OPTIONS } from "@/lib/recurrence";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import type React from "react";
 import { COLOR_CHOICES, colorName } from "@/lib/task-color";
 import { initial } from "@/lib/format";
 import { blankError, nearLimit } from "@/lib/form-checks";
 import { reportSave } from "@/lib/save-toast";
-import { completeTaskAction, deleteTaskAction, saveTaskAction, type SaveTaskState } from "../actions";
+import { decideRename } from "@/lib/rename-blur";
+import { completeTaskAction, deleteTaskAction, renameTaskAction, saveTaskAction, type SaveTaskState } from "../actions";
 
 type Opt = { id: string; label: string; color?: string };
 export type DetailTask = {
@@ -29,6 +30,20 @@ const swatch = (c: string | null) => (c ? { background: c } : undefined);
 export function TaskDetail({ task, lists, members, from }: { task: DetailTask; lists: Opt[]; members: Opt[]; from: string }) {
   const [save, saveAction, saving] = useActionState<SaveTaskState, FormData>(saveTaskAction, {});
   const [done, doneAction, toggling] = useActionState<SaveTaskState, FormData>(completeTaskAction, {});
+  const [renamed, renameAction] = useActionState<SaveTaskState, FormData>(renameTaskAction, {});
+  const [, startRename] = useTransition();
+  const titleSent = useRef<string | null>(null);
+  // Title saves on its own on blur/Enter (title-only action), like the checklist rename.
+  const commitTitle = (el: HTMLTextAreaElement) => {
+    const d = decideRename(el.value, task.title, titleSent.current);
+    if (d === "revert") { el.value = task.title; setLen(task.title.length); setBlank(null); return; }
+    if (d === "none") return;
+    const title = el.value.trim();
+    titleSent.current = title;
+    const fd = new FormData(); fd.set("id", task.id); fd.set("title", title);
+    startRename(() => renameAction(fd));
+  };
+  useEffect(() => { reportSave(renamed); if (renamed.error) titleSent.current = null; }, [renamed]);
   const [del, delAction, deleting] = useActionState<SaveTaskState, FormData>(deleteTaskAction, {});
   const [assignee, setAssignee] = useState(task.assigneeId ?? "together");
   const [override, setOverride] = useState(task.color ?? "");
@@ -53,7 +68,7 @@ export function TaskDetail({ task, lists, members, from }: { task: DetailTask; l
   const memberColor = members.find((m) => m.id === assignee)?.color ?? null;
   const shown = override || memberColor; // null = Together split
   const busy = saving || toggling || deleting;
-  const error = blank ?? save.error ?? done.error ?? del.error;
+  const error = blank ?? save.error ?? renamed.error ?? done.error ?? del.error;
   return (
     <>
       <form id="task-form" ref={formRef} action={saveAction} className={shown ? "detail own" : "detail own own-b"} style={shown ? ({ "--c": shown } as React.CSSProperties) : undefined} noValidate
@@ -63,7 +78,12 @@ export function TaskDetail({ task, lists, members, from }: { task: DetailTask; l
         <div className="detail-title">
           <span className={task.done ? "ck done" : shown ? "ck" : "ck both"} style={!task.done && shown ? { borderColor: shown } : undefined} aria-hidden />
           <textarea name="title" defaultValue={task.title} aria-label="Title" required maxLength={200} rows={2} className={task.done ? "strike" : undefined}
-            aria-invalid={!!blank} onInput={(e) => { setLen(e.currentTarget.value.length); setBlank(null); }} />
+            aria-invalid={!!blank} onInput={(e) => { setLen(e.currentTarget.value.length); setBlank(null); }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); commitTitle(e.currentTarget); }
+              else if (e.key === "Escape") { e.preventDefault(); e.currentTarget.value = task.title; setLen(task.title.length); setBlank(null); e.currentTarget.blur(); }
+            }}
+            onBlur={(e) => commitTitle(e.currentTarget)} />
         </div>
         {nearLimit(len, 200) ? <p className="count detail-count" aria-live="polite">{nearLimit(len, 200)}</p> : null}
         <section className="card">
