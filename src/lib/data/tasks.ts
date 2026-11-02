@@ -247,6 +247,14 @@ export async function updateTask(s: Scope, id: unknown, input: NewTask): Promise
   if (from !== assignee) await logEvent(s, "task_reassigned", { taskId: id, taskTitle: title, meta: { from, to: assignee } });
 }
 
+/** Title-only edit (detail title saved on blur/Enter) so other unsaved detail fields aren't submitted with it. */
+export async function renameTask(s: Scope, id: unknown, input: unknown): Promise<void> {
+  if (!isUuid(id)) throw new ValidationError("Task not found.");
+  const title = cleanName(input, "Title", 200);
+  const r = await s.tx.query("update tasks set title = $3, updated_at = now() where id = $2 and family_id = $1", [s.familyId, id, title]);
+  if (!r.rowCount) throw new ValidationError("Task not found.");
+}
+
 export async function deleteTask(s: Scope, id: unknown): Promise<void> {
   if (!isUuid(id)) throw new ValidationError("Task not found.");
   const { rows } = await s.tx.query("select title from tasks where id = $2 and family_id = $1", [s.familyId, id]);

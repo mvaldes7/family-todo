@@ -327,8 +327,8 @@ h2.sec { margin: 0; }
 .sheet-body > * { flex-shrink: 0; }
 .sheet-body { scroll-padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
 
-/* Save toast (task detail): top of the visual viewport under the safe area, above keyboard and FAB. */
-.toast-wrap { position: fixed; top: calc(env(safe-area-inset-top) + 44px); left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; z-index: 30; }
+/* Save toast (task detail): bottom-center pill above the home indicator; JS lifts it above the iOS keyboard. */
+.toast-wrap { position: fixed; bottom: calc(max(env(safe-area-inset-bottom), 0px) + 16px); left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); display: flex; flex-direction: column-reverse; align-items: center; gap: 6px; pointer-events: none; z-index: 30; }
 .toast { max-width: 456px; padding: 8px 14px; border-radius: 12px; background: var(--ink); color: #fff; font-size: 14px; font-weight: 600; box-shadow: 0 6px 18px rgba(29,27,46,.18); border-left: 4px solid var(--c, var(--accent)); opacity: 0; transition: opacity .25s ease; }
 .toast:empty { padding: 0; border: 0; box-shadow: none; }
 .toast.show { opacity: 1; }
