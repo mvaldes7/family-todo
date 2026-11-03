@@ -20,15 +20,18 @@ export function SearchScope({ children }: { children: ReactNode }) {
 }
 
 /** A section whose header count follows the search; hidden while searching if nothing in it matches. */
-export function SearchSection({ items, head, empty, children, className, label }: {
-  items: Item[]; head: (n: number) => ReactNode; empty?: ReactNode; children: ReactNode; className?: string; label?: string;
+/** Props must stay serializable: this is rendered from a Server Component. */
+export function SearchSection({ items, label, range, variant, empty, children, className }: {
+  items: Item[]; label: string; range?: string | null; variant?: "done"; empty?: ReactNode; children: ReactNode; className?: string;
 }) {
   const q = useContext(Q);
   const n = filterBySearch(items, q).length;
   if (q.trim() && !n && !empty) return null;
   return (
-    <div className={className} role={label ? "region" : undefined} aria-label={label}>
-      {head(n)}
+    <div className={className} role={variant === "done" ? undefined : "region"} aria-label={variant === "done" ? undefined : label}>
+      {variant === "done"
+        ? <p className="sec">{label} · {n}</p>
+        : <h2 className="sec">{label} · {n}{range ? <span className="sec-range"> · {range}</span> : null}</h2>}
       <section className="grp">{n ? children : q.trim() && items.length ? <p className="empty">No matches.</p> : empty ?? null}</section>
     </div>
   );
