@@ -60,14 +60,13 @@ export default async function MyTasksPage({ searchParams }: { searchParams: SP }
       </nav>
       <SearchScope>
       {sections.length ? sections.map((sec) => (
-        <SearchSection key={sec.key} className={`day-sec day-${sec.key}`} label={sec.label} items={sec.tasks}
-          head={(n) => <h2 className="sec">{sec.label} · {n}{sec.range ? <span className="sec-range"> · {sec.range}</span> : null}</h2>}>
+        <SearchSection key={sec.key} className={`day-sec day-${sec.key}`} label={sec.label} range={sec.range} items={sec.tasks}>
           {sec.tasks.map(row)}
         </SearchSection>
       )) : (
         <section className="grp"><p className="empty">Nothing due{range === "all" ? "" : range === "today" ? " today" : " this week"}.</p></section>
       )}
-      <SearchSection items={b.done} head={(n) => <p className="sec">Done · {n}</p>} empty={<p className="empty">Nothing done yet.</p>}>
+      <SearchSection items={b.done} label="Done" variant="done" empty={<p className="empty">Nothing done yet.</p>}>
         {b.done.map(row)}
       </SearchSection>
       </SearchScope>
