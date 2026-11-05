@@ -1,11 +1,13 @@
 import { redirect } from "next/navigation";
 import { listMembers } from "@/lib/family";
 import { getAppState } from "@/lib/server/app-state";
-import { withSessionUser } from "@/lib/server/data";
+import { withFamily, withSessionUser } from "@/lib/server/data";
 import { vapidPublicKey } from "@/lib/server/push";
 import { Notice } from "../notice";
 import { InviteButton } from "./invite-button";
 import { PushToggle } from "./push-toggle";
+import { SummaryToggle } from "./summary-toggle";
+import { getSummaryPrefs } from "@/lib/data/daily-summary";
 import { SignOutButton } from "./sign-out-button";
 import { ProfileForm, RemoveMember, RenameFamilyForm } from "./manage";
 
@@ -28,6 +30,8 @@ export default async function FamilyPage() {
   const me = s.membership;
   const isOwner = me.role === "owner";
   const pushKey = vapidPublicKey();
+  // Tolerates a DB without migration 0010 yet (columns missing): the toggle just stays hidden.
+  const summary = pushKey ? await withFamily(getSummaryPrefs).catch(() => null) : null;
   return (
     <>
       <header className="hdr"><h1>{me.familyName}</h1><p className="sub">{members.length} member{members.length === 1 ? "" : "s"}</p></header>
@@ -44,6 +48,7 @@ export default async function FamilyPage() {
       <p className="sec">You</p>
       <section className="grp"><ProfileForm displayName={me.displayName} color={me.color} /></section>
       {pushKey ? <section className="grp"><PushToggle publicKey={pushKey} /></section> : null}
+      {summary ? <section className="grp"><SummaryToggle enabled={summary.enabled} timeZone={summary.timeZone} /></section> : null}
       {isOwner ? (
         <>
           <p className="sec">Family</p>

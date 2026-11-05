@@ -33,3 +33,22 @@ export async function runAsUser<T>(userId: string, fn: (tx: Queryable) => Promis
     client.release();
   }
 }
+
+/** One transaction on app_rw with NO app.user_id (cron jobs). RLS still applies: only SECURITY DEFINER
+ *  functions that explicitly allow a null user (app.claim_daily_summaries) can do anything useful here. */
+export async function runAsSystem<T>(fn: (tx: Queryable) => Promise<T>): Promise<T> {
+  const client = await getPool().connect();
+  const db = client as unknown as Queryable;
+  try {
+    await ensureRestricted(client);
+    await db.query("begin");
+    try {
+      await db.query("select set_config('app.user_id', '', true)");
+      const out = await fn(db);
+      await db.query("commit");
+      return out;
+    } catch (e) { await db.query("rollback"); throw e; }
+  } finally {
+    client.release();
+  }
+}
