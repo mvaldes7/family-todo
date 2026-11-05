@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, foreignKey, index, integer, jsonb, pgTable, smallint, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, date, foreignKey, index, integer, jsonb, pgTable, smallint, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 const ts = (name: string) => timestamp(name, { withTimezone: true });
 
@@ -80,6 +80,11 @@ export const familyMembers = pgTable(
     color: text("color").notNull(),
     role: text("role").notNull().default("member"),
     joinedAt: ts("joined_at").notNull().defaultNow(),
+    // Migration 0010: per-user daily 9 AM summary (opt-out) and the user's own time zone.
+    timeZone: text("time_zone").notNull().default("America/Los_Angeles"),
+    dailySummaryEnabled: boolean("daily_summary_enabled").notNull().default(true),
+    // Local date of the last summary claimed; written only by app.claim_daily_summaries() (idempotency guard).
+    dailySummarySentOn: date("daily_summary_sent_on", { mode: "string" }),
   },
   (t) => [
     uniqueIndex("family_members_pk").on(t.familyId, t.userId),
