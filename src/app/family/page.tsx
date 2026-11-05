@@ -30,7 +30,8 @@ export default async function FamilyPage() {
   const me = s.membership;
   const isOwner = me.role === "owner";
   const pushKey = vapidPublicKey();
-  const summary = pushKey ? await withFamily(getSummaryPrefs) : null;
+  // Tolerates a DB without migration 0010 yet (columns missing): the toggle just stays hidden.
+  const summary = pushKey ? await withFamily(getSummaryPrefs).catch(() => null) : null;
   return (
     <>
       <header className="hdr"><h1>{me.familyName}</h1><p className="sub">{members.length} member{members.length === 1 ? "" : "s"}</p></header>
