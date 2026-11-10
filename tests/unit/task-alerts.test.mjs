@@ -103,3 +103,11 @@ test("service worker: defers to declarative push, reads nested notification, sam
   assert.match(sw, /d\.notification/);
   assert.match(sw, /url\.origin === self\.location\.origin/);
 });
+
+test("alert picker: re-syncs its selects after React's post-Save form reset (Alert stayed None after Save)", () => {
+  const src = readFileSync(new URL("../../src/app/alert-picker.tsx", import.meta.url), "utf8");
+  assert.match(src, /useEffect\(\(\) => \{\s*if \(r1\.current && r1\.current\.value !== v1\) r1\.current\.value = v1;\s*if \(r2\.current && r2\.current\.value !== v2\) r2\.current\.value = v2;\s*\}\);/);
+  assert.match(src, /<select ref=\{name === "alert" \? r1 : r2\} name=\{name\} value=\{value\}/);
+  // hooks run before the early return (rules of hooks)
+  assert.ok(src.indexOf("useEffect(") < src.indexOf("if (!hasDate) return null;"));
+});

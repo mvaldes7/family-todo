@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { alertOptions } from "@/lib/task-alerts";
 
 /**
@@ -11,12 +11,20 @@ export function AlertPicker({ hasDate, hasTime, alert, alert2, layout }: {
 }) {
   const [a1, setA1] = useState(alert ?? "");
   const [a2, setA2] = useState(alert2 ?? "");
-  if (!hasDate) return null;
+  const r1 = useRef<HTMLSelectElement>(null), r2 = useRef<HTMLSelectElement>(null);
   const opts = alertOptions(hasTime);
   const fits = (v: string) => opts.some((o) => o.value === v);
-  const v1 = fits(a1) ? a1 : "", v2 = v1 && fits(a2) && a2 !== v1 ? a2 : "";
+  const v1 = hasDate && fits(a1) ? a1 : "", v2 = v1 && fits(a2) && a2 !== v1 ? a2 : "";
+  // React resets the form after a Save action, which puts these controlled selects back on their first option
+  // ("None") in the DOM while state still holds the saved alert. Put the DOM back so the screen (and the next
+  // Save) show the persisted alert. Same fix as syncSelects() on the task detail screen.
+  useEffect(() => {
+    if (r1.current && r1.current.value !== v1) r1.current.value = v1;
+    if (r2.current && r2.current.value !== v2) r2.current.value = v2;
+  });
+  if (!hasDate) return null;
   const select = (name: string, label: string, value: string, set: (v: string) => void) => (
-    <select name={name} value={value} onChange={(e) => set(e.target.value)} aria-label={label}>
+    <select ref={name === "alert" ? r1 : r2} name={name} value={value} onChange={(e) => set(e.target.value)} aria-label={label}>
       <option value="">None</option>
       {opts.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
     </select>
