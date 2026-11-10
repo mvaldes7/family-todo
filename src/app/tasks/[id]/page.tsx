@@ -51,6 +51,7 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
         task={{
           id: task.id, title: task.title, notes: task.notes ?? "", listId: task.listId, assigneeId: task.assigneeId,
           color: task.color, important: task.important, urgent: task.isUrgent, done: Boolean(task.completedAt), dueDate: due.date, dueTime: due.time,
+          alert: task.alert, alert2: task.alert2,
           repeat: repeatPreset(task.repeat), repeatEvery: task.repeat?.every ?? 2,
           repeatUnit: task.repeat && task.repeat.unit !== "weekday" ? task.repeat.unit : "day",
           effectiveColor: resolveColor(task.color, task.assigneeId, colors),
