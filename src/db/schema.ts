@@ -85,6 +85,8 @@ export const familyMembers = pgTable(
     dailySummaryEnabled: boolean("daily_summary_enabled").notNull().default(true),
     // Local date of the last summary claimed; written only by app.claim_daily_summaries() (idempotency guard).
     dailySummarySentOn: date("daily_summary_sent_on", { mode: "string" }),
+    // Per-task alerts (migration 0011): this member's opt-out for alerts on tasks assigned to (or created by) them.
+    taskAlertsEnabled: boolean("task_alerts_enabled").notNull().default(true),
   },
   (t) => [
     uniqueIndex("family_members_pk").on(t.familyId, t.userId),
@@ -158,6 +160,14 @@ export const tasks = pgTable(
     repeatEvery: smallint("repeat_every").notNull().default(1),
     // Occurrence created when this one was completed (prevents duplicates on re-complete).
     nextTaskId: uuid("next_task_id"),
+    // Per-task alerts (migration 0011). alert/alert2 are codes from lib/task-alerts.ts; *_at is computed by the
+    // tasks_alert_times trigger from due_at + the family's time zone; *_sent_at dedupes (one send per alert).
+    alert: text("alert"),
+    alert2: text("alert2"),
+    alertAt: ts("alert_at"),
+    alert2At: ts("alert2_at"),
+    alertSentAt: ts("alert_sent_at"),
+    alert2SentAt: ts("alert2_sent_at"),
   },
   (t) => [
     uniqueIndex("tasks_family_id_id_key").on(t.familyId, t.id),
@@ -172,6 +182,10 @@ export const tasks = pgTable(
     check("tasks_color_chk", sql`${t.color} is null or ${t.color} ~ '^#[0-9a-fA-F]{6}$'`),
     check("tasks_repeat_unit_chk", sql`${t.repeatUnit} is null or ${t.repeatUnit} in ('day','weekday','week','month')`),
     check("tasks_repeat_every_chk", sql`${t.repeatEvery} between 1 and 99 and (${t.repeatUnit} is distinct from 'weekday' or ${t.repeatEvery} = 1)`),
+    check("tasks_alert_chk", sql`${t.alert} is null or ${t.alert} in ('at','5m','15m','30m','1h','2h','1d','2d','day')`),
+    check("tasks_alert2_chk", sql`${t.alert2} is null or (${t.alert2} in ('at','5m','15m','30m','1h','2h','1d','2d','day') and ${t.alert} is not null)`),
+    index("tasks_alert_at_idx").on(t.alertAt).where(sql`${t.alertSentAt} is null`),
+    index("tasks_alert2_at_idx").on(t.alert2At).where(sql`${t.alert2SentAt} is null`),
     check("tasks_completed_chk", sql`${t.completedBy} is null or ${t.completedAt} is not null`),
   ],
 );

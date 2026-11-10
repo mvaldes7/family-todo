@@ -32,6 +32,7 @@ export async function addTaskAction(prev: AddTaskState, form: FormData): Promise
         title: form.get("title"), listId: form.get("listId"), assignee: form.get("assignee"),
         dueDate: form.get("dueDate"), dueTime: form.get("dueTime"), important: form.get("important"), urgent: form.get("urgent"),
         repeat: form.get("repeat"), repeatEvery: form.get("repeatEvery"), repeatUnit: form.get("repeatUnit"),
+        alert: form.get("alert"), alert2: form.get("alert2"),
         notes: form.get("notes"),
       });
       // Checklist items are inserted in the same withFamily transaction, so a bad item rolls back the task too.
@@ -59,6 +60,7 @@ const fields = (form: FormData) => ({
   title: form.get("title"), notes: form.get("notes"), listId: form.get("listId"), assignee: form.get("assignee"),
   color: form.get("color"), dueDate: form.get("dueDate"), dueTime: form.get("dueTime"), important: form.get("important"), urgent: form.get("urgent"),
   repeat: form.get("repeat"), repeatEvery: form.get("repeatEvery"), repeatUnit: form.get("repeatUnit"),
+  alert: form.get("alert"), alert2: form.get("alert2"),
 });
 
 /** Detail screen Save: stays on the detail page like Complete (refreshed in place, "Saved" shown); errors stay with the message. */

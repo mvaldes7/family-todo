@@ -3,6 +3,7 @@ import type { Scope } from "./scope.ts";
 import { logEvent } from "./activity.ts";
 import { cleanRepeat, nextDueDate, type Repeat, type RepeatUnit } from "../recurrence.ts";
 import { toLocalInputs } from "../task-color.ts";
+import { cleanAlerts, type AlertCode } from "../task-alerts.ts";
 import { cleanDue, cleanName, cleanOptionalColor, cleanText, isUuid, ValidationError } from "../validate.ts";
 
 export type Task = {
@@ -10,6 +11,7 @@ export type Task = {
   assigneeId: string | null; color: string | null; dueAt: Date | null; important: boolean; isUrgent: boolean;
   completedAt: Date | null; completedBy: string | null; createdBy: string;
   repeat: Repeat; nextTaskId: string | null;
+  alert: AlertCode | null; alert2: AlertCode | null;
   checklistDone: number; checklistTotal: number;
 };
 
@@ -17,7 +19,11 @@ export type NewTask = {
   title: unknown; listId: unknown; assignee: unknown; dueDate?: unknown; dueTime?: unknown;
   important?: unknown; urgent?: unknown; notes?: unknown; color?: unknown;
   repeat?: unknown; repeatEvery?: unknown; repeatUnit?: unknown;
+  alert?: unknown; alert2?: unknown;
 };
+
+/** cleanDue() output ("YYYY-MM-DDTHH:MM", 23:59 = date-only) -> the alert picker's view of it. */
+const dueParts = (due: string | null) => (due ? { date: due.slice(0, 10), time: due.endsWith("T23:59") ? "" : due.slice(11) } : null);
 
 // Checklist "x of y" for task rows (migration 0004).
 const CHECKLIST_COUNTS = `(select count(*) filter (where c.done) from task_checklist_items c where c.family_id = t.family_id and c.task_id = t.id) as checklist_done,
@@ -30,6 +36,7 @@ const toTask = (r: Record<string, unknown>): Task => ({
   completedAt: (r.completed_at as Date) ?? null, completedBy: (r.completed_by as string) ?? null, createdBy: String(r.created_by),
   repeat: r.repeat_unit ? { unit: r.repeat_unit as RepeatUnit, every: Number(r.repeat_every) } : null,
   nextTaskId: (r.next_task_id as string) ?? null,
+  alert: (r.alert as AlertCode) ?? null, alert2: (r.alert2 as AlertCode) ?? null,
   checklistDone: Number(r.checklist_done ?? 0), checklistTotal: Number(r.checklist_total ?? 0),
 });
 
@@ -90,15 +97,16 @@ export async function createTask(s: Scope, input: NewTask): Promise<string> {
   const assignee = await resolveAssignee(s, input.assignee);
   const due = cleanDue(input.dueDate, input.dueTime);
   const rep = cleanRepeat(input.repeat, input.repeatEvery, input.repeatUnit);
+  const al = cleanAlerts(input.alert, input.alert2, dueParts(due));
   const { rows } = await s.tx.query(
-    `insert into tasks (family_id, list_id, title, notes, assignee_id, color, due_at, important, sort, created_by, repeat_unit, repeat_every, is_urgent)
+    `insert into tasks (family_id, list_id, title, notes, assignee_id, color, due_at, important, sort, created_by, repeat_unit, repeat_every, is_urgent, alert, alert2)
      values ($1, $2, $3, $4, $5, $6,
              $7::timestamp at time zone (select timezone from families where id = $1),
-             $8, coalesce((select max(sort) + 1 from tasks where family_id = $1 and list_id = $2), 0), $9, $10, $11, $12)
+             $8, coalesce((select max(sort) + 1 from tasks where family_id = $1 and list_id = $2), 0), $9, $10, $11, $12, $13, $14)
      returning id`,
     [s.familyId, input.listId, title, cleanText(input.notes, "Notes", 2000), assignee, cleanOptionalColor(input.color),
      due, flag(input.important), s.userId,
-     rep?.unit ?? null, rep?.every ?? 1, flag(input.urgent)],
+     rep?.unit ?? null, rep?.every ?? 1, flag(input.urgent), al.alert, al.alert2],
   );
   const newId = String(rows[0].id);
   const { rows: ln } = await s.tx.query("select name from lists where family_id = $1 and id = $2", [s.familyId, input.listId]);
@@ -148,10 +156,10 @@ export async function setTaskDone(s: Scope, id: unknown, done: boolean): Promise
   const today = toLocalInputs(new Date(), tz).date || new Date().toISOString().slice(0, 10);
   const nextDate = nextDueDate(cur.date || null, { unit: t.repeat_unit as RepeatUnit, every: Number(t.repeat_every) }, today);
   const { rows: n } = await s.tx.query(
-    `insert into tasks (family_id, list_id, title, notes, assignee_id, color, due_at, important, sort, created_by, repeat_unit, repeat_every, is_urgent)
-     values ($1, $2, $3, $4, $5, $6, $7::timestamp at time zone $8, $9, $10, $11, $12, $13, $14) returning id`,
+    `insert into tasks (family_id, list_id, title, notes, assignee_id, color, due_at, important, sort, created_by, repeat_unit, repeat_every, is_urgent, alert, alert2)
+     values ($1, $2, $3, $4, $5, $6, $7::timestamp at time zone $8, $9, $10, $11, $12, $13, $14, $15, $16) returning id`,
     [s.familyId, t.list_id, t.title, t.notes, t.assignee_id, t.color, `${nextDate}T${cur.time || "23:59"}`, tz,
-     t.important, t.sort, s.userId, t.repeat_unit, t.repeat_every, Boolean(t.is_urgent)],
+     t.important, t.sort, s.userId, t.repeat_unit, t.repeat_every, Boolean(t.is_urgent), t.alert ?? null, t.alert2 ?? null],
   );
   const nextId = String(n[0].id);
   // Carry the checklist over, all unchecked.
@@ -233,14 +241,16 @@ export async function updateTask(s: Scope, id: unknown, input: NewTask): Promise
   const assignee = await resolveAssignee(s, input.assignee);
   const due = cleanDue(input.dueDate, input.dueTime);
   const rep = cleanRepeat(input.repeat, input.repeatEvery, input.repeatUnit);
+  const al = cleanAlerts(input.alert, input.alert2, dueParts(due));
   const { rows: prev } = await s.tx.query("select assignee_id from tasks where id = $2 and family_id = $1 for update", [s.familyId, id]);
+  // The tasks_alert_times trigger recomputes alert_at/alert2_at and clears sent_at when a fire time changes.
   const r = await s.tx.query(
     `update tasks set title = $3, notes = $4, assignee_id = $5, color = $6, list_id = $7,
             due_at = $8::timestamp at time zone (select timezone from families where id = $1),
-            important = $9, repeat_unit = $10, repeat_every = $11, is_urgent = $12, updated_at = now()
+            important = $9, repeat_unit = $10, repeat_every = $11, is_urgent = $12, alert = $13, alert2 = $14, updated_at = now()
       where id = $2 and family_id = $1`,
     [s.familyId, id, title, cleanText(input.notes, "Notes", 2000), assignee, cleanOptionalColor(input.color), input.listId, due,
-     flag(input.important), rep?.unit ?? null, rep?.every ?? 1, flag(input.urgent)],
+     flag(input.important), rep?.unit ?? null, rep?.every ?? 1, flag(input.urgent), al.alert, al.alert2],
   );
   if (!r.rowCount) throw new ValidationError("Task not found.");
   const from = (prev[0]?.assignee_id as string) ?? null;

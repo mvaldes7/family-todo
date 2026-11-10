@@ -8,6 +8,8 @@ import { InviteButton } from "./invite-button";
 import { PushToggle } from "./push-toggle";
 import { SummaryToggle } from "./summary-toggle";
 import { getSummaryPrefs } from "@/lib/data/daily-summary";
+import { getTaskAlertsEnabled } from "@/lib/data/task-alerts";
+import { TaskAlertsToggle } from "./alerts-toggle";
 import { SignOutButton } from "./sign-out-button";
 import { ProfileForm, RemoveMember, RenameFamilyForm } from "./manage";
 
@@ -32,6 +34,8 @@ export default async function FamilyPage() {
   const pushKey = vapidPublicKey();
   // Tolerates a DB without migration 0010 yet (columns missing): the toggle just stays hidden.
   const summary = pushKey ? await withFamily(getSummaryPrefs).catch(() => null) : null;
+  // Same for migration 0011 (task alerts).
+  const alertsOn = pushKey ? await withFamily(getTaskAlertsEnabled).catch(() => null) : null;
   return (
     <>
       <header className="hdr"><h1>{me.familyName}</h1><p className="sub">{members.length} member{members.length === 1 ? "" : "s"}</p></header>
@@ -49,6 +53,7 @@ export default async function FamilyPage() {
       <section className="grp"><ProfileForm displayName={me.displayName} color={me.color} /></section>
       {pushKey ? <section className="grp"><PushToggle publicKey={pushKey} /></section> : null}
       {summary ? <section className="grp"><SummaryToggle enabled={summary.enabled} timeZone={summary.timeZone} /></section> : null}
+      {alertsOn !== null ? <section className="grp"><TaskAlertsToggle enabled={alertsOn} /></section> : null}
       {isOwner ? (
         <>
           <p className="sec">Family</p>
