@@ -92,7 +92,9 @@ test("sending is off by default", () => {
 
 test("scheduler is gated off and not on Vercel cron", () => {
   const wf = readFileSync(new URL("../../.github/workflows/task-alerts.yml", import.meta.url), "utf8");
-  assert.match(wf, /cron: "\*\/5 \* \* \* \*"/);
+  assert.doesNotMatch(wf, /schedule:|cron:/);
+  const config = JSON.parse(readFileSync(new URL("../../workers/task-alerts/wrangler.jsonc", import.meta.url), "utf8"));
+  assert.deepEqual(config.triggers.crons, ["*/5 * * * *"]);
   assert.match(wf, /if: vars\.FAMILY_TODO_TASK_ALERTS == 'true'/);
   assert.doesNotMatch(readFileSync(new URL("../../vercel.json", import.meta.url), "utf8"), /task-alerts/);
 });
