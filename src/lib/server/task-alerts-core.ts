@@ -13,11 +13,11 @@ export type AlertDeps = {
   runAs: RunAs; sendOne: SendFn; log?: (m: string) => void;
 };
 
-export type AlertResult = { status: "disabled" | "ok"; claimed: number; sent: number; noDevice: number; failed: number };
+export type AlertResult = { status: "disabled" | "ok"; claimed: number; sent: number; noDevice: number; failed: number; expired: number };
 
 export async function runTaskAlerts(now: Date, deps: AlertDeps): Promise<AlertResult> {
   const { vapid, sendEnabled, origin, runAsSystem, runAs, sendOne, log = () => {} } = deps;
-  const res: AlertResult = { status: "ok", claimed: 0, sent: 0, noDevice: 0, failed: 0 };
+  const res: AlertResult = { status: "ok", claimed: 0, sent: 0, noDevice: 0, failed: 0, expired: 0 };
   // Flag off or push not configured: don't claim, so nothing is marked sent while sending is off.
   if (!sendEnabled || !vapid || !origin) return { ...res, status: "disabled" };
   const claims = await runAsSystem((tx) => claimTaskAlerts(tx, now, CLAIM_WINDOW_MINUTES));
@@ -34,7 +34,7 @@ export async function runTaskAlerts(now: Date, deps: AlertDeps): Promise<AlertRe
         try { await sendOne(t, JSON.stringify(declarativePayload(payloadFor(p, t.hideDetails), origin)), vapid); res.sent++; }
         catch (e) {
           const code = (e as { statusCode?: number }).statusCode;
-          if (code === 404 || code === 410) gone.push(t.endpoint);
+          if (code === 404 || code === 410) { res.expired++; gone.push(t.endpoint); }
           else { res.failed++; log(`task-alerts: send failed (status ${code ?? "none"})`); }
         }
       }

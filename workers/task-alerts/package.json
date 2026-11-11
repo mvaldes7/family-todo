@@ -1,0 +1,7 @@
+{
+  "name": "family-todo-task-alerts",
+  "private": true,
+  "type": "module",
+  "scripts": { "dry-run": "wrangler deploy --dry-run", "types": "wrangler types" },
+  "devDependencies": { "wrangler": "4.160.0" }
+}

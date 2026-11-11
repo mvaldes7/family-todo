@@ -1,14 +1,8 @@
 name: Task alerts
 
-# Calls /api/cron/task-alerts every 5 minutes (Vercel Hobby cron is daily only). Off until Mike approves:
-#  - repo variable FAMILY_TODO_TASK_ALERTS = "true" (enables the scheduled call)
-#  - repo variable TASK_ALERTS_URL = https://<production host>/api/cron/task-alerts
-#  - repo secret CRON_SECRET = same value as the Vercel CRON_SECRET env var
-# Sending also needs TASK_ALERTS_SEND=1 + VAPID keys in Vercel; without them the endpoint answers "disabled".
-# GitHub's scheduler is best effort: runs usually start 0-10 min late, occasionally more under load.
+# Manual fallback only after the verified Cloudflare cutover. Keep the repository variable false.
+# If a manual run is required, it needs a separate intentional enable/dispatch/disable operation.
 on:
-  schedule:
-    - cron: "*/5 * * * *"
   workflow_dispatch:
 
 permissions: {}
