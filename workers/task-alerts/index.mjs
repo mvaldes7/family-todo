@@ -42,7 +42,7 @@ export async function callTaskAlerts(env, scheduledTime, deps = {}) {
     let response;
     try {
       response = await fetcher(env.TASK_ALERTS_URL, {
-        method: "POST", redirect: "error", signal: AbortSignal.timeout(60_000),
+        method: "POST", redirect: "manual", signal: AbortSignal.timeout(60_000),
         headers: { Authorization: `Bearer ${env.CRON_SECRET}` },
       });
     } catch {

@@ -16,7 +16,7 @@ function caller(fetcher) {
 test("Worker matches POST/bearer call, timestamps and allowlisted counts only", async () => {
   const c = caller(async (url, init) => {
     assert.equal(url, env.TASK_ALERTS_URL);
-    assert.equal(init.method, "POST"); assert.equal(init.redirect, "error");
+    assert.equal(init.method, "POST"); assert.equal(init.redirect, "manual");
     assert.equal(init.headers.Authorization, `Bearer ${env.CRON_SECRET}`);
     assert.ok(init.signal instanceof AbortSignal);
     return Response.json({ ...ok, debug: env.CRON_SECRET, endpoint: "private" });
