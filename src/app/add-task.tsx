@@ -5,6 +5,7 @@ import { CUSTOM_UNITS, REPEAT_OPTIONS } from "@/lib/recurrence";
 import { blankError, canAddItem, nearLimit } from "@/lib/form-checks";
 import { addTaskAction, type AddTaskState } from "./tasks/actions";
 import { AlertPicker } from "./alert-picker";
+import { DueClearButton } from "./due-clear";
 
 type Opt = { id: string; label: string; color?: string };
 
@@ -13,8 +14,12 @@ export function AddTask({ lists, members, me, defaultListId }: { lists: Opt[]; m
   const formRef = useRef<HTMLFormElement>(null);
   const [state, action, pending] = useActionState<AddTaskState, FormData>(addTaskAction, {});
   const [repeat, setRepeat] = useState("none");
-  const [hasDate, setHasDate] = useState(false);
-  const [hasTime, setHasTime] = useState(false);
+  const [dueDate, setDueDate] = useState("");
+  const [dueTime, setDueTime] = useState("");
+  const hasDate = Boolean(dueDate);
+  const hasTime = Boolean(dueTime);
+  // Same as task detail: clearing the date empties time and resets Repeat to Never.
+  const clearDueDate = () => { setDueDate(""); setDueTime(""); setRepeat("none"); };
   const [blank, setBlank] = useState<string | null>(null);
   const [len, setLen] = useState(0);
   const [hasText, setHasText] = useState(false); // header Add is dimmed until the trimmed title is non-empty
@@ -44,7 +49,7 @@ export function AddTask({ lists, members, me, defaultListId }: { lists: Opt[]; m
     <>
       <button type="button" className="fab" aria-label="Add task" onClick={() => dlg.current?.showModal()}>+</button>
       <dialog ref={dlg} className="sheet" aria-label="New task" onClick={(e) => e.target === dlg.current && dlg.current?.close()}>
-        <form ref={formRef} action={action} className={whoColor ? "stack own" : "stack own own-b"} style={whoColor ? ({ "--c": whoColor } as React.CSSProperties) : undefined} noValidate onReset={() => { setRepeat("none"); setHasDate(false); setHasTime(false); setWho(me); setItems([]); setItem(""); setBlank(null); setLen(0); setHasText(false); }}
+        <form ref={formRef} action={action} className={whoColor ? "stack own" : "stack own own-b"} style={whoColor ? ({ "--c": whoColor } as React.CSSProperties) : undefined} noValidate onReset={() => { setRepeat("none"); setDueDate(""); setDueTime(""); setWho(me); setItems([]); setItem(""); setBlank(null); setLen(0); setHasText(false); }}
           onSubmit={(e) => { const t = e.currentTarget.elements.namedItem("title") as HTMLInputElement; const m = blankError(t.value, "Title"); setBlank(m); if (m) { e.preventDefault(); t.focus(); } }}>
           <div className="sheet-hd">
             <button type="button" className="link" onClick={() => dlg.current?.close()}>Cancel</button>
@@ -74,13 +79,24 @@ export function AddTask({ lists, members, me, defaultListId }: { lists: Opt[]; m
             </div>
           </fieldset>
           <div className="row2">
-            <label>Due date<input type="date" name="dueDate" onChange={(e) => setHasDate(Boolean(e.target.value))} /></label>
-            <label>Time<input type="time" name="dueTime" onChange={(e) => setHasTime(Boolean(e.target.value))} /></label>
+            <label>Due date
+              <span className="due-field">
+                <input type="date" name="dueDate" value={dueDate}
+                  onChange={(e) => { const v = e.target.value; if (!v) clearDueDate(); else setDueDate(v); }} />
+                {hasDate ? <DueClearButton label="Clear due date" onClick={clearDueDate} /> : null}
+              </span>
+            </label>
+            <label>Time
+              <span className="due-field">
+                <input type="time" name="dueTime" value={dueTime} onChange={(e) => setDueTime(e.target.value)} />
+                {hasTime ? <DueClearButton label="Clear due time" onClick={() => setDueTime("")} /> : null}
+              </span>
+            </label>
           </div>
           <AlertPicker key={`alert-${state.ok ?? 0}`} hasDate={hasDate} hasTime={hasTime} alert={null} alert2={null} layout="label" />
           <label>
             Repeat
-            <select name="repeat" defaultValue="none" onChange={(e) => setRepeat(e.target.value)}>
+            <select name="repeat" value={repeat} onChange={(e) => setRepeat(e.target.value)}>
               {REPEAT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
           </label>
