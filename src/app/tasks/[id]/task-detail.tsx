@@ -8,6 +8,7 @@ import { blankError, nearLimit } from "@/lib/form-checks";
 import { reportSave } from "@/lib/save-toast";
 import { decideRename } from "@/lib/rename-blur";
 import { AlertPicker } from "../../alert-picker";
+import { DueClearButton } from "../../due-clear";
 import { completeTaskAction, deleteTaskAction, renameTaskAction, saveTaskAction, type SaveTaskState } from "../actions";
 
 type Opt = { id: string; label: string; color?: string };
@@ -18,12 +19,12 @@ export type DetailTask = {
   alert: string | null; alert2: string | null;
 };
 
-/** Set named <select>s in a form to the given values (used after React's post-action form reset). */
+/** Set named <select>s / <input>s in a form to the given values (used after React's post-action form reset). */
 export function syncSelects(form: HTMLFormElement | null, values: Record<string, string>) {
   if (!form) return;
   for (const [name, v] of Object.entries(values)) {
     const el = form.elements.namedItem(name);
-    if (el instanceof HTMLSelectElement && el.value !== v) el.value = v;
+    if ((el instanceof HTMLSelectElement || el instanceof HTMLInputElement) && el.value !== v) el.value = v;
   }
 }
 
@@ -50,8 +51,14 @@ export function TaskDetail({ task, lists, members, from }: { task: DetailTask; l
   const [assignee, setAssignee] = useState(task.assigneeId ?? "together");
   const [override, setOverride] = useState(task.color ?? "");
   const [repeat, setRepeat] = useState(task.repeat);
-  const [hasDate, setHasDate] = useState(Boolean(task.dueDate));
-  const [hasTime, setHasTime] = useState(Boolean(task.dueTime));
+  const [dueDate, setDueDate] = useState(task.dueDate);
+  const [dueTime, setDueTime] = useState(task.dueTime);
+  const hasDate = Boolean(dueDate);
+  const hasTime = Boolean(dueTime);
+  // Clearing the date also clears time and resets Repeat to Never (cleaner than blocking).
+  // AlertPicker unmounts when !hasDate, so alert/alert2 are not submitted; cleanAlerts also nulls them.
+  const clearDueDate = () => { setDueDate(""); setDueTime(""); setRepeat("none"); };
+
   const [blank, setBlank] = useState<string | null>(null);
   const [len, setLen] = useState(task.title.length);
   const formRef = useRef<HTMLFormElement>(null);
@@ -61,12 +68,12 @@ export function TaskDetail({ task, lists, members, from }: { task: DetailTask; l
   // controlled values back into the DOM after every save.
   const [synced, setSynced] = useState(save.ok);
   if (save.ok !== synced) { // adjust state during render (no effect cascade)
-    setSynced(save.ok); setRepeat(task.repeat); setAssignee(task.assigneeId ?? "together"); setOverride(task.color ?? ""); setHasDate(Boolean(task.dueDate)); setHasTime(Boolean(task.dueTime));
+    setSynced(save.ok); setRepeat(task.repeat); setAssignee(task.assigneeId ?? "together"); setOverride(task.color ?? ""); setDueDate(task.dueDate); setDueTime(task.dueTime);
   }
   useEffect(() => {
     if (!save.ok) return;
-    syncSelects(formRef.current, { repeat, assignee, color: override });
-  }, [save.ok, repeat, assignee, override]);
+    syncSelects(formRef.current, { repeat, assignee, color: override, dueDate, dueTime });
+  }, [save.ok, repeat, assignee, override, dueDate, dueTime]);
   // Save toast: each saveTaskAction result is a fresh object; report successes and validation errors.
   useEffect(() => { reportSave(save); }, [save]);
   const memberColor = members.find((m) => m.id === assignee)?.color ?? null;
@@ -122,8 +129,15 @@ export function TaskDetail({ task, lists, members, from }: { task: DetailTask; l
           <div className="row">
             <span className="k">Due</span>
             <span className="v due-in">
-              <input type="date" name="dueDate" defaultValue={task.dueDate} aria-label="Due date" onChange={(e) => setHasDate(Boolean(e.target.value))} />
-              <input type="time" name="dueTime" defaultValue={task.dueTime} aria-label="Due time" onChange={(e) => setHasTime(Boolean(e.target.value))} />
+              <span className="due-field">
+                <input type="date" name="dueDate" value={dueDate} aria-label="Due date"
+                  onChange={(e) => { const v = e.target.value; if (!v) clearDueDate(); else setDueDate(v); }} />
+                {hasDate ? <DueClearButton label="Clear due date" onClick={clearDueDate} /> : null}
+              </span>
+              <span className="due-field">
+                <input type="time" name="dueTime" value={dueTime} aria-label="Due time" onChange={(e) => setDueTime(e.target.value)} />
+                {hasTime ? <DueClearButton label="Clear due time" onClick={() => setDueTime("")} /> : null}
+              </span>
             </span>
           </div>
           <AlertPicker key={`alert-${save.ok ?? 0}`} hasDate={hasDate} hasTime={hasTime} alert={task.alert} alert2={task.alert2} layout="row" />

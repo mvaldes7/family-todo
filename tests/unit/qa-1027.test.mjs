@@ -66,6 +66,6 @@ test("detail: after Save the Repeat/Assignee/Color selects re-sync to the persis
   const d = readFileSync(new URL("../../src/app/tasks/[id]/task-detail.tsx", import.meta.url), "utf8");
   assert.match(d, /<form id="task-form" ref=\{formRef\}/);
   assert.match(d, /if \(save\.ok !== synced\) \{[^}]*setRepeat\(task\.repeat\); setAssignee\(task\.assigneeId \?\? "together"\); setOverride\(task\.color \?\? ""\);/);
-  assert.match(d, /syncSelects\(formRef\.current, \{ repeat, assignee, color: override \}\);\s*\}, \[save\.ok, repeat, assignee, override\]\)/);
+  assert.match(d, /syncSelects\(formRef\.current, \{ repeat, assignee, color: override, dueDate, dueTime \}\);\s*\}, \[save\.ok, repeat, assignee, override, dueDate, dueTime\]\)/);
   assert.match(d, /<select name="repeat" value=\{repeat\}/);
 });

@@ -143,12 +143,21 @@ body { font-family: -apple-system, "Inter", "Segoe UI", Roboto, Helvetica, Arial
 .detail-err { padding: 0 20px 8px; }
 .row:has(.due-in) { flex-wrap: nowrap; }
 .row:has(.due-in) .k { width: auto; flex: none; }
-.due-in { min-width: 0; flex: 1 1 auto; }
+.due-in { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 auto; }
 .due-in input[type=date], .due-in input[type=time] { flex: 1 1 auto; min-width: 0; }
 .due-in { flex-wrap: nowrap; }
 .due-in input[type=date] { width: 8.6em; }
 .due-in input[type=time] { width: 7.4em; }
 .due-in input.num { width: 4.5em; }
+/* Clear date/time: 44px tap target overlaid on the field so the Due row stays one line at 360px. */
+.due-field { position: relative; display: flex; align-items: center; min-width: 0; flex: 1 1 auto; }
+.due-field:has(.clear-due) input { padding-right: 34px; }
+/* Hide the native picker icon while the clear control is shown so the value stays readable at 360/390px.
+   The input itself still opens the picker; the 44px clear button sits on the right. */
+.due-field:has(.clear-due) input::-webkit-calendar-picker-indicator { opacity: 0; pointer-events: none; width: 0; margin: 0; }
+.clear-due { position: absolute; right: 0; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; margin: 0; padding: 0; border: 0; border-radius: 10px; background: none; color: #77748a; cursor: pointer; flex: none; -webkit-tap-highlight-color: transparent; }
+.clear-due svg { display: block; pointer-events: none; }
+.stack .due-field { width: 100%; }
 /* Checklist & comments (task detail) */
 .checklist, .comments { padding-top: 4px; padding-bottom: 4px; }
 .ci { display: flex; align-items: center; gap: 10px; min-height: 48px; border-bottom: 1px solid var(--line, #eeeaf5); }
