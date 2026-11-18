@@ -39,5 +39,10 @@
     "eslint-config-next": "16.4.5",
     "typescript": "^5.9.3",
     "typescript-eslint": "8.73.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "drizzle-kit>@esbuild-kit/esm-loader": "-"
+    }
   }
 }
