@@ -6,20 +6,21 @@ that reads or changes the code. `AGENTS.md` and `CLAUDE.md` only point here.
 Related docs: `ROADMAP.md` (what shipped and what is planned), `README.md`, `workers/task-alerts/README.md`
 (the alert scheduler Worker).
 
-Precedence: if this file, another doc, the code, or the applied database disagree, the code and the migration
-history win: the files in `drizzle/` with `drizzle/meta/_journal.json`, and the migrations table drizzle-kit keeps
-in the production database. Fix the doc in the same PR as you notice it, and say so in the PR description.
-Anything marked **(unclear)** below has not been verified.
+Precedence: if this file, another doc, the code, or the applied database disagree, the code and the files in
+`drizzle/` with `drizzle/meta/_journal.json` win. drizzle-kit's default journal is `drizzle.__drizzle_migrations`;
+whether that table exists in production has not been verified **(unclear)**. Fix the doc in the same PR as you
+notice it, and say so in the PR description. Anything marked **(unclear)** below has not been verified.
 
 ## 1. What it is
 
 A phone-first shared to-do app (installable PWA) for Mike and Emma's family. Members sign in with Google, join a
 family by invite, and share lists and tasks. Tasks can be assigned to a person or to "Together", repeat, carry
 comments and checklists, have up to two alerts, and be sorted in a per-person priority matrix. Notifications are
-Web Push: a daily 9 AM Pacific summary and per-task alerts. Production: https://family-todo-sable.vercel.app.
+Web Push: immediate event pushes (a task assigned to you, a Together task completed, a new comment), a daily 9 AM
+Pacific summary, and per-task alerts. Production: https://family-todo-sable.vercel.app.
 
-Family data is private. Every table is protected by row-level security, and the app reaches the database only as
-a restricted role.
+Family data is private. Every family-data table is protected by row-level security, and the app reaches the
+database only as a restricted role.
 
 ## 2. Stack and layout
 
@@ -48,7 +49,7 @@ a restricted role.
 3. `pnpm dev`.
 
 **Warning.** In Vercel, `DATABASE_URL` and `DATABASE_URL_UNPOOLED` are single entries shared by Production,
-Preview and Development. If you `vercel env pull`, those values point at the production database, and
+Preview and Development (per `vercel env ls` on Nov 17, 2026; values not read). If you `vercel env pull`, those values point at the production database, and
 `pnpm db:migrate` or `pnpm test:db` would then run against production. Unset them (or replace them with a local
 URL) before running either command.
 
@@ -70,16 +71,24 @@ URL) before running either command.
   later push cannot slip in.
 - **CI must be green** before asking for a merge.
 - **Merging is a production release.** Vercel deploys `main` to production automatically.
-- **Previews.** `APP_RW_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `BETTER_AUTH_URL`, `CRON_SECRET` and the
-  two send flags are set for Production only, so sign-in and data pages do not work on preview deployments. But
+- **Previews.** Per `vercel env ls` (Nov 17, 2026), `APP_RW_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
+  `BETTER_AUTH_URL`, `CRON_SECRET` and the two send flags are set for Production only, so sign-in and data pages
+  do not work on preview deployments (`BETTER_AUTH_URL` would fall back to `VERCEL_BRANCH_URL` or `VERCEL_URL`,
+  `src/lib/config.ts`). The `VAPID_*` keys are set for Preview and Production. But
   `DATABASE_URL` and `DATABASE_URL_UNPOOLED` in Preview point at the same database as production; per-preview Neon
   branches were not observed **(unclear)**. Treat anything that runs on a preview as able to touch production data.
 - **Migrations.** Database changes ship as their own migration-only PR, before the code that uses them. Never edit
   a migration that has been applied; add a new one. Production migrations run only through the "Migrate prod"
-  workflow (`migrate-prod.yml`): manual dispatch from `main`, typed confirmation, the `production` environment.
-  Running it is a separate action from merging and needs Mike's approval each time.
-- **Feature flags.** Sending is off unless `DAILY_SUMMARY_SEND=1` or `TASK_ALERTS_SEND=1`. New notification
-  features ship switched off; turning sending on is a separate, approved step.
+  workflow (`migrate-prod.yml`). Its real gate is manual dispatch plus the typed confirmation plus main-only; the
+  `production` environment has no enforced required reviewer (that may need GitHub Pro). Running it is a separate
+  action from merging and needs Mike's approval each time.
+- **Task-alert fallback.** `task-alerts.yml` runs only when the repository variable `FAMILY_TODO_TASK_ALERTS` is
+  `'true'`. It must stay `false`; the Cloudflare Worker is the production scheduler.
+- **Feature flags.** The two cron pipelines are off unless `DAILY_SUMMARY_SEND=1` or `TASK_ALERTS_SEND=1`.
+  Immediate Web Push (task assigned, a Together task completed, a new comment) is not gated by those flags;
+  `notifyLater()` (`src/lib/server/push.ts`) sends whenever the `VAPID_*` keys are set. Do not point local or
+  preview `APP_RW_URL` or VAPID keys at production. New notification paths need a flag and Mike's approval before
+  they can send.
 - **Data.** QA uses a test family only. No changes to real family data without Mike's approval.
 - **Keep docs current.** When a PR changes behavior, setup or rules, update `README.md`, `ROADMAP.md` or this file
   in the same PR.
@@ -119,8 +128,10 @@ These are Mike's decisions; change them only on his say-so.
 - **Restricted role.** The app connects with `APP_RW_URL` as `app_rw` (created `NOLOGIN NOBYPASSRLS` in
   migration 0001; login is set out of band). `assertRestrictedRole` refuses a superuser, a `BYPASSRLS` role or the
   table owner. Never point the app at the owner connection.
-- **RLS on every table.** `withUser()` runs each request in one transaction with `app.user_id` set, and the policies
-  use it. `app_rw` gets column-level grants plus policies; new tables need both, with tests in `tests/db/`.
+- **RLS.** Every family-data table has RLS. The Better Auth tables (`user`, `session`, `account`, `verification`)
+  do not; `app_rw` has plain DML on those, scoped by the auth library. `withUser()` runs each request in one
+  transaction with `app.user_id` set, and the policies use it. New family-data tables need both column-level grants
+  and policies, with tests in `tests/db/`.
 - **Data-access boundary.** Outside `src/lib/server/` and `src/db/`, code may not import `pg`, the server db
   module or `withUser()`; use `withFamily()` or `withSessionUser()` from `@/lib/server/data`, which take identity
   from the session. ESLint enforces this.
@@ -129,11 +140,11 @@ These are Mike's decisions; change them only on his say-so.
 - **Lock-screen privacy.** Notification text stays short, and members who hide details get generic text
   (`src/lib/push/payload.ts`).
 - **SQL functions.** Existing `SECURITY DEFINER` functions (in migrations 0001, 0002, 0006, 0008, 0009, 0010, 0011)
-  set `search_path = pg_catalog, public`, `REVOKE ALL ... FROM PUBLIC`, and `GRANT EXECUTE` only to `app_rw` (the alert-times trigger function gets no
-  grant). New
-  ones must do at least the same: prefer `SECURITY INVOKER`, schema-qualify names, revoke from `PUBLIC`, grant only
-  `app_rw`, and add a `tests/db/` test proving the grants. A stricter `search_path = ''` is worth considering for
-  new functions; it has not been adopted here.
+  set `search_path = pg_catalog, public`, `REVOKE ALL ... FROM PUBLIC`, and `GRANT EXECUTE` only to `app_rw` (the
+  alert-times trigger function gets no grant). `CREATE ON SCHEMA public` is never explicitly revoked in the
+  migrations, so a `public` entry in a definer's `search_path` is a weaker guarantee than it looks. New functions:
+  prefer `SECURITY INVOKER`; a new definer should use `search_path = ''` (or `pg_catalog` only) with every name
+  schema-qualified; revoke from `PUBLIC`, grant only `app_rw`, and add a `tests/db/` test proving the grants.
 - **Tests stay offline.** Unit tests and the Worker tests mock all network, database and push I/O; the db tests use
   real Postgres in CI with `web-push` mocked. Never run tests against production.
 
@@ -151,7 +162,7 @@ These are Mike's decisions; change them only on his say-so.
 - [ ] No applied migration edited; migrations are in their own PR; any migration, flag or env step is listed with
       its approval status.
 - [ ] UI works at 360px with 44px targets; no emoji in UI chrome.
-- [ ] Notification changes respect lock-screen privacy and ship with sending off.
+- [ ] Notification changes respect lock-screen privacy; new notification paths are behind a flag that ships off.
 - [ ] No secrets, env values or family data in code, docs, logs or the PR.
 - [ ] Docs updated where behavior or setup changed.
 
