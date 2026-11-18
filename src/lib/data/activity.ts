@@ -1,6 +1,8 @@
 // Activity feed. Events are written in the same transaction as the action (same Scope/tx).
 import type { Scope } from "./scope.ts";
-import { isUuid } from "../validate.ts";
+import { makeCursor, parseCursor } from "../keyset-cursor.ts";
+
+export { makeCursor, parseCursor };
 
 export type ActivityType =
   | "task_created" | "task_completed" | "task_uncompleted" | "task_reassigned" | "task_deleted"
@@ -25,16 +27,6 @@ export async function logEvent(
 
 export const PAGE_SIZE = 50;
 
-/** Cursor "<iso>_<uuid>" of the last row shown; next page is strictly older (keyset on created_at, id). */
-export function parseCursor(raw: unknown): { at: string; id: string } | null {
-  if (typeof raw !== "string") return null;
-  const i = raw.lastIndexOf("_");
-  const at = raw.slice(0, i), id = raw.slice(i + 1);
-  if (i < 0 || !isUuid(id) || !/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(at) || Number.isNaN(Date.parse(at))) return null;
-  return { at, id };
-}
-export const makeCursor = (e: { createdAt: Date; id: string }) => `${e.createdAt.toISOString()}_${e.id}`;
-
 /** Newest first, PAGE_SIZE per page; next = cursor for older events (null at the end). */
 export async function getActivity(s: Scope, before?: unknown, limit = PAGE_SIZE): Promise<{ events: ActivityEvent[]; next: string | null }> {
   const c = parseCursor(before);
@@ -51,5 +43,5 @@ export async function getActivity(s: Scope, before?: unknown, limit = PAGE_SIZE)
     taskTitle: (r.task_title as string) ?? null, taskExists: Boolean(r.task_exists), meta: (r.meta as ActivityMeta) ?? {},
     createdAt: r.created_at as Date,
   }));
-  return { events, next: rows.length > n ? makeCursor(events[events.length - 1]) : null };
+  return { events, next: rows.length > n ? makeCursor(events[events.length - 1].createdAt, events[events.length - 1].id) : null };
 }

@@ -124,7 +124,7 @@ test("activity: wording, excerpt, cursor, day labels", async () => {
   assert.equal(excerpt("  a\n\nb  "), "a b");
   assert.equal(excerpt("x".repeat(100)).length, 80);
   const e = { createdAt: new Date("2026-10-26T05:41:00.123Z"), id: "0b7c6f2e-1111-4222-8333-444455556666" };
-  assert.deepEqual(parseCursor(makeCursor(e)), { at: "2026-10-26T05:41:00.123Z", id: e.id });
+  assert.deepEqual(parseCursor(makeCursor(e.createdAt, e.id)), { at: "2026-10-26T05:41:00.123Z", id: e.id });
   for (const bad of [undefined, "", "x_y", "2026-10-26T05:41:00Z_notauuid", "'; drop table x;--_" + e.id]) assert.equal(parseCursor(bad), null);
   const tz = "America/Los_Angeles", now = new Date("2026-10-26T06:00:00Z"); // Oct 25, 11 PM PDT
   assert.equal(dayLabel(new Date("2026-10-26T05:00:00Z"), now, tz), "Today");

@@ -1,6 +1,7 @@
 // Tasks data access. Takes a Scope from withFamily(); never a raw connection.
 import type { Scope } from "./scope.ts";
 import { logEvent } from "./activity.ts";
+import { makeCursor, parseCursor } from "../keyset-cursor.ts";
 import { cleanRepeat, nextDueDate, type Repeat, type RepeatUnit } from "../recurrence.ts";
 import { toLocalInputs } from "../task-color.ts";
 import { cleanAlerts, type AlertCode } from "../task-alerts.ts";
@@ -64,6 +65,36 @@ export async function getDoneTasks(s: Scope, limit = 200): Promise<Task[]> {
     [s.familyId, Math.min(Math.max(1, Math.trunc(limit)), 500)],
   );
   return rows.map(toTask);
+}
+
+/** Older completed tasks on one list (not in the last-24h active window), newest first. */
+export const LIST_DONE_PAGE_SIZE = 20;
+
+export async function getListDoneHistory(
+  s: Scope, opts: { listId: unknown; before?: unknown; limit?: number },
+): Promise<{ tasks: Task[]; next: string | null; total: number }> {
+  if (!isUuid(opts.listId)) return { tasks: [], next: null, total: 0 };
+  const c = parseCursor(opts.before);
+  const n = Math.min(Math.max(1, Math.trunc(opts.limit ?? LIST_DONE_PAGE_SIZE)), 100);
+  const count = await s.tx.query(
+    `select count(*)::int as n from tasks t
+      where t.family_id = $1 and t.list_id = $2
+        and t.completed_at is not null and t.completed_at <= now() - interval '24 hours'`,
+    [s.familyId, opts.listId],
+  );
+  const total = Number(count.rows[0]?.n ?? 0);
+  const { rows } = await s.tx.query(
+    `select t.*, l.name as list_name, l.emoji as list_emoji, ${CHECKLIST_COUNTS}
+       from tasks t join lists l on l.id = t.list_id and l.family_id = t.family_id
+      where t.family_id = $1 and t.list_id = $2
+        and t.completed_at is not null and t.completed_at <= now() - interval '24 hours'
+        and ($3::timestamptz is null or (t.completed_at, t.id) < ($3::timestamptz, $4::uuid))
+      order by t.completed_at desc, t.id desc limit $5`,
+    [s.familyId, opts.listId, c?.at ?? null, c?.id ?? null, n + 1],
+  );
+  const tasks = rows.slice(0, n).map(toTask);
+  const last = tasks[tasks.length - 1];
+  return { tasks, next: rows.length > n && last?.completedAt ? makeCursor(last.completedAt, last.id) : null, total };
 }
 
 /** All open tasks (no 24h done window). */
