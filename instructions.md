@@ -103,6 +103,8 @@ These are Mike's decisions; change them only on his say-so.
   tasks become Together.
 - **Today and My Tasks** are grouped into Overdue, Today, This week (the rest of the Monday-to-Sunday week), Next
   week, Later and No due date, with each person's tasks grouped inside each section.
+- **List pages** keep tasks completed in the last 24 hours in the active list, and show older completions in a Done
+  section (newest first, 20 at a time).
 - **Repeating tasks.** Completing one creates the next occurrence, dated today or later so an overdue task does
   not spawn a backlog; reopening must never leave two open copies.
   Alerts carry to the next occurrence.

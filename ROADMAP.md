@@ -58,7 +58,7 @@ with Mike's approval.
 
 ## In progress
 
-- No open pull requests as of Nov 17, 2026.
+- List pages show older completed tasks in a collapsible Done section (this PR).
 
 ## Planned / backlog
 
