@@ -25,7 +25,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   return (
     <html lang="en" style={accentVars(me?.color) as React.CSSProperties}>
       <body>
-        <main className="shell">{me ? <MeLink name={me.displayName} color={me.color} /> : null}{children}</main>
+        <main className="shell"><div className="safe-top" aria-hidden="true" />{me ? <MeLink name={me.displayName} color={me.color} /> : null}{children}</main>
         <TabBar signedIn={signedIn} />
       </body>
     </html>
