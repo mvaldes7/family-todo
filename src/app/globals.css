@@ -9,6 +9,16 @@ html { scroll-padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 
 html, body { background: var(--bg); color: var(--ink); }
 body { font-family: -apple-system, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
 .shell { max-width: 480px; margin: 0 auto; padding: env(safe-area-inset-top) 0 calc(var(--nav-h) + 40px + env(safe-area-inset-bottom)); min-height: 100dvh; }
+/* Solid, non-scrolling mask behind the iOS status bar (installed PWA).
+   viewport-fit=cover paints the page under a transparent status bar, and
+   .shell's padding-top offsets content at rest, but that padding scrolls
+   away with the document. This bar stays put so titles can't show through
+   the clock and battery. Height is 0 when the inset is 0 (desktop / browser). */
+.safe-top {
+  position: fixed; top: 0; left: 0; right: 0;
+  padding-top: env(safe-area-inset-top, 0px);
+  background: var(--bg); z-index: 15; pointer-events: none;
+}
 .hdr { padding: 18px 20px 10px; }
 .hdr h1 { font-size: 30px; font-weight: 800; letter-spacing: -.5px; }
 .sub { color: #77748a; font-size: 14px; margin-top: 2px; }
