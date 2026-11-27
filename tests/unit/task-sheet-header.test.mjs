@@ -11,8 +11,8 @@ const rule = (sel) => { const i = css.indexOf(sel + " {"); assert.ok(i >= 0, `mi
 
 test("header holds the back pill, a centered title and the autosave status (no Save button)", () => {
   assert.match(detail, /<header className="task-hd">\s*\{back\}\s*<b className="task-hd-t">Edit task<\/b>/);
-  assert.match(detail, /<span className="task-hd-act">\s*<span className=\{retryable \? "as-status sr-only" : "as-status"\} role="status" aria-live="polite">\{label\}<\/span>/);
-  assert.match(detail, /retryable \? <button type="button" className="as-retry" onClick=\{\(\) => void auto\.current\?\.retry\(\)\}>Retry<\/button>/);
+  assert.match(detail, /\{retryable \? null : <span className="as-status">\{label\}<\/span>\}/);
+  assert.match(detail, /<span className="as-live" aria-live="polite">\s*\{retryable \? <button type="button" className="as-retry" onClick=\{\(\) => void auto\.current\?\.retry\(\)\}>Retry<\/button> : null\}/);
   assert.match(detail, /<form id="task-form"/);
   assert.doesNotMatch(detail, /form="task-form"/, "nothing submits the task form any more");
   assert.doesNotMatch(detail, />Save</);

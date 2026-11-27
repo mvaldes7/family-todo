@@ -1,16 +1,16 @@
 "use client";
 import { CUSTOM_UNITS, REPEAT_OPTIONS } from "@/lib/recurrence";
-import { useActionState, useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type React from "react";
 import { COLOR_CHOICES, colorName } from "@/lib/task-color";
 import { ownerVars } from "@/lib/accent";
 import { initial } from "@/lib/format";
 import { blankError, nearLimit } from "@/lib/form-checks";
-import { createAutosave, delayFor, shouldHoldLink, type AutosaveStatus } from "@/lib/autosave";
+import { createAutosave, createSnapshotReader, delayFor, shouldHoldLink, type AutosaveStatus } from "@/lib/autosave";
 import { AlertPicker } from "../../alert-picker";
 import { DueClearButton } from "../../due-clear";
-import { completeTaskAction, deleteTaskAction, saveTaskAction, type SaveTaskState } from "../actions";
+import { completeTaskAction, deleteTaskAction, saveTaskAction } from "../actions";
 
 type Opt = { id: string; label: string; color?: string };
 export type DetailTask = {
@@ -23,8 +23,10 @@ export type DetailTask = {
 const swatch = (c: string | null) => (c ? { background: c } : undefined);
 
 export function TaskDetail({ task, lists, members, from, back }: { task: DetailTask; lists: Opt[]; members: Opt[]; from: string; back: React.ReactNode }) {
-  const [done, doneAction, toggling] = useActionState<SaveTaskState, FormData>(completeTaskAction, {});
-  const [del, delAction, deleting] = useActionState<SaveTaskState, FormData>(deleteTaskAction, {});
+  // Complete / Delete: called directly (not as form actions) so autosave can be finished or abandoned first.
+  const [ending, setEnding] = useState<"done" | "delete" | null>(null);
+  const [endError, setEndError] = useState<string | null>(null);
+  const [, startEnd] = useTransition();
   const [assignee, setAssignee] = useState(task.assigneeId ?? "together");
   const [override, setOverride] = useState(task.color ?? "");
   const [repeat, setRepeat] = useState(task.repeat);
@@ -39,7 +41,6 @@ export function TaskDetail({ task, lists, members, from, back }: { task: DetailT
   const [blank, setBlank] = useState<string | null>(null);
   const [len, setLen] = useState(task.title.length);
   const formRef = useRef<HTMLFormElement>(null);
-  const doneRef = useRef<HTMLFormElement>(null);
   const router = useRouter();
 
   // Autosave (H5): every field saves on its own; there is no Save button. The form is never submitted as a React
@@ -47,15 +48,16 @@ export function TaskDetail({ task, lists, members, from, back }: { task: DetailT
   const savedTitle = useRef(task.title);
   const [status, setStatus] = useState<AutosaveStatus>({ kind: "idle" });
   const auto = useRef<ReturnType<typeof createAutosave> | null>(null);
-  const read = useCallback((): string => {
-    const form = formRef.current;
-    if (!form) return "";
-    const fd = new FormData(form);
-    // A blank title is never sent (it shows the inline error instead); the other fields still save.
-    if (!String(fd.get("title") ?? "").trim()) fd.set("title", savedTitle.current);
-    return new URLSearchParams(fd as unknown as Record<string, string>).toString();
-  }, []);
+  // Remembers the last snapshot: after unmount the ref is already null, and the swipe-back flush must still send it.
+  const readRef = useRef<() => string>(() => "");
   useEffect(() => {
+    const read = createSnapshotReader(() => formRef.current, (form: HTMLFormElement) => {
+      const fd = new FormData(form);
+      // A blank title is never sent (it shows the inline error instead); the other fields still save.
+      if (!String(fd.get("title") ?? "").trim()) fd.set("title", savedTitle.current);
+      return new URLSearchParams(fd as unknown as Record<string, string>).toString();
+    });
+    readRef.current = read;
     const a = createAutosave({
       read, initial: read(), onStatus: setStatus,
       onSaved: (snap) => { savedTitle.current = new URLSearchParams(snap).get("title") ?? savedTitle.current; },
@@ -96,21 +98,48 @@ export function TaskDetail({ task, lists, members, from, back }: { task: DetailT
       document.removeEventListener("click", onClick, true);
       void a.flush();
     };
-  }, [read, router]);
-  const schedule = (ms: number) => auto.current?.schedule(ms);
+  }, [router]);
+  // Every change refreshes the remembered snapshot, then (re)starts the debounce.
+  const schedule = (ms: number) => { readRef.current(); auto.current?.schedule(ms); };
   // State-driven fields (assignee, color, due, repeat, and the clear buttons) save once React has committed them.
   const first = useRef(true);
   useEffect(() => {
     if (first.current) { first.current = false; return; }
-    auto.current?.schedule(250);
+    readRef.current(); auto.current?.schedule(250);
   }, [assignee, override, repeat, dueDate, dueTime]);
   const revertTitle = (el: HTMLTextAreaElement) => { el.value = savedTitle.current; setLen(el.value.length); setBlank(null); };
   const memberColor = members.find((m) => m.id === assignee)?.color ?? null;
   const shown = override || memberColor; // null = Together split
-  const busy = toggling || deleting;
+  const busy = ending !== null;
+  const endFd = () => { const fd = new FormData(); fd.set("id", task.id); fd.set("from", from); return fd; };
+  // Complete: lock the form, persist exactly what is on screen, stop autosave, then complete, so no late edit can
+  // land on the completed row and a repeating task's next occurrence copies the latest fields.
+  const complete = () => {
+    const a = auto.current;
+    if (!a || ending) return;
+    setEnding("done"); setEndError(null);
+    startEnd(async () => {
+      if (!(await a.finish())) { setEnding(null); return; } // save failed: its error shows; nothing completed
+      const fd = endFd(); fd.set("done", task.done ? "false" : "true");
+      const res = await completeTaskAction({}, fd);
+      a.resume(); setEnding(null);
+      if (res.error) setEndError(res.error);
+    });
+  };
+  // Delete: lock the form, drop pending edits and wait for any in-flight save, then delete (redirects on success).
+  const remove = () => {
+    const a = auto.current;
+    if (!a || ending || !confirm(`Delete "${task.title}"?`)) return;
+    setEnding("delete"); setEndError(null);
+    startEnd(async () => {
+      await a.abandon();
+      const res = await deleteTaskAction({}, endFd());
+      if (res?.error) { a.resume(); setEnding(null); setEndError(res.error); }
+    });
+  };
   const saveError = status.kind === "error" ? status.message : null;
   const retryable = status.kind === "error" && status.retryable;
-  const error = blank ?? saveError ?? done.error ?? del.error;
+  const error = blank ?? saveError ?? endError;
   const label = status.kind === "saving" ? "Saving…" : status.kind === "saved" ? "Saved" : status.kind === "error" ? "Not saved" : "";
   return (
     <>
@@ -120,11 +149,15 @@ export function TaskDetail({ task, lists, members, from, back }: { task: DetailT
         {back}
         <b className="task-hd-t">Edit task</b>
         <span className="task-hd-act">
-          <span className={retryable ? "as-status sr-only" : "as-status"} role="status" aria-live="polite">{label}</span>
-          {retryable ? <button type="button" className="as-retry" onClick={() => void auto.current?.retry()}>Retry</button> : null}
+          {/* Saving… / Saved are visual only (no live region, so typing isn't narrated); errors are announced from
+              .detail-msg and the Retry button from this polite region. */}
+          {retryable ? null : <span className="as-status">{label}</span>}
+          <span className="as-live" aria-live="polite">
+            {retryable ? <button type="button" className="as-retry" onClick={() => void auto.current?.retry()}>Retry</button> : null}
+          </span>
         </span>
       </header>
-      <form id="task-form" ref={formRef} className={shown ? "detail own" : "detail own own-b"} style={ownerVars(shown) as React.CSSProperties | undefined} noValidate
+      <form id="task-form" ref={formRef} inert={busy || undefined} aria-busy={busy || undefined} className={shown ? "detail own" : "detail own own-b"} style={ownerVars(shown) as React.CSSProperties | undefined} noValidate
         onChange={(e) => schedule(delayFor(e.target as unknown as HTMLInputElement))}
         onSubmit={(e) => { e.preventDefault(); void auto.current?.flush(); }}>
         <input type="hidden" name="id" value={task.id} />
@@ -220,25 +253,14 @@ export function TaskDetail({ task, lists, members, from, back }: { task: DetailT
         <p className="detail-hint">Changes save automatically.</p>
       </form>
       <div className="detail-msg" aria-live="polite">{error ? <p className="err detail-err">{error}</p> : null}</div>
-      {/* Complete saves pending edits first, so a repeating task's next occurrence copies the latest fields. */}
-      <form ref={doneRef} action={doneAction} className="detail-actions"
-        onSubmit={(e) => {
-          const a = auto.current;
-          if (!a || !a.dirty()) return;
-          e.preventDefault();
-          void a.flush().then((ok) => { if (ok) doneRef.current?.requestSubmit(); });
-        }}>
-        <input type="hidden" name="id" value={task.id} />
-        <input type="hidden" name="from" value={from} />
-        <input type="hidden" name="done" value={task.done ? "false" : "true"} />
-        <button className={task.done ? "btn big undo" : "btn big complete"} disabled={busy}>
-          {task.done ? "Mark not done" : "✓ Mark complete"}
+      {/* Kept as <form>s (same layout as before); submit runs the lock-then-act flows above, never a form action. */}
+      <form className="detail-actions" onSubmit={(e) => { e.preventDefault(); complete(); }}>
+        <button type="submit" className={task.done ? "btn big undo" : "btn big complete"} disabled={busy}>
+          {ending === "done" ? "Saving…" : task.done ? "Mark not done" : "✓ Mark complete"}
         </button>
       </form>
-      <form action={delAction} className="detail-actions" onSubmit={(e) => { if (!confirm(`Delete "${task.title}"?`)) { e.preventDefault(); return; } auto.current?.stop(); }}>
-        <input type="hidden" name="id" value={task.id} />
-        <input type="hidden" name="from" value={from} />
-        <button className="btn danger-link" disabled={busy}>Delete task</button>
+      <form className="detail-actions" onSubmit={(e) => { e.preventDefault(); remove(); }}>
+        <button type="submit" className="btn danger-link" disabled={busy}>{ending === "delete" ? "Deleting…" : "Delete task"}</button>
       </form>
     </>
   );

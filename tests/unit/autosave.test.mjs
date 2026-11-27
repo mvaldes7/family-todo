@@ -159,3 +159,82 @@ test("shouldHoldLink: in-app plain clicks are held; new tab, modified, other ori
   assert.equal(shouldHoldLink({ href: "https://other.test/" }, ev, here), false);
   assert.equal(shouldHoldLink({ href: "#notes" }, ev, here), false);
 });
+
+// ---- REV-058 follow-ups ----
+import { createSnapshotReader, SIGNED_OUT_TEXT, NO_FAMILY_TEXT } from "../../src/lib/autosave.ts";
+
+test("REV-058 #1: snapshot reader keeps the last snapshot once the form is gone (swipe-back flush)", async () => {
+  let form = { v: "notes=a" };
+  const read = createSnapshotReader(() => form, (f) => f.v);
+  assert.equal(read(), "notes=a");
+  form.v = "notes=typed"; read(); // every change refreshes it
+  form = null; // unmounted: React has detached the ref
+  assert.equal(read(), "notes=typed");
+  // Wired into autosave: the unmount flush still sends the edit.
+  const sent = [];
+  let f2 = { v: "notes=a" };
+  const r2 = createSnapshotReader(() => f2, (f) => f.v);
+  const a = createAutosave({ read: r2, initial: r2(), save: async (s) => { sent.push(s); return { ok: 1 }; } });
+  f2.v = "notes=swipe"; r2(); a.schedule(TYPE_DELAY_MS);
+  f2 = null;
+  assert.equal(await a.flush(), true);
+  assert.deepEqual(sent, ["notes=swipe"]);
+});
+
+test("REV-058 #2: finish() (Complete) saves exactly the on-screen state, then nothing later is sent", async () => {
+  const { a, timers, form, calls } = setup();
+  form.v = "t=before-complete"; a.schedule(TYPE_DELAY_MS);
+  const p = a.finish(); await tick();
+  form.v = "t=late"; a.schedule(PICK_DELAY_MS); // late edit while Complete is running
+  calls[0].ok();
+  assert.equal(await p, true);
+  assert.equal(calls[0].snap, "t=before-complete");
+  timers.advance(5000); await tick(); await a.flush();
+  assert.equal(calls.length, 1, "the late edit never lands on the completed row");
+  assert.equal(a.dirty(), false);
+  // After Complete returns, resume() restarts from what's on screen.
+  a.resume(); form.v = "t=after"; a.schedule(PICK_DELAY_MS); timers.advance(PICK_DELAY_MS); await tick();
+  assert.equal(calls[1]?.snap, "t=after");
+});
+
+test("REV-058 #2: finish() waits for an in-flight save and fails closed (no Complete) when the save fails", async () => {
+  const { a, timers, form, calls } = setup();
+  form.v = "t=1"; a.schedule(PICK_DELAY_MS); timers.advance(PICK_DELAY_MS); await tick();
+  form.v = "t=2";
+  const p = a.finish();
+  calls[0].ok(); await tick(); await tick();
+  assert.equal(calls[1].snap, "t=2", "newest state saved before Complete");
+  calls[1].fail();
+  assert.equal(await p, false);
+  assert.equal(a.status.retryable, true);
+  form.v = "t=3"; a.schedule(PICK_DELAY_MS); timers.advance(PICK_DELAY_MS); await tick();
+  assert.equal(calls.length, 3, "still autosaving after a failed Complete attempt");
+});
+
+test("REV-058 #2: abandon() (Delete) drops pending edits and settles the in-flight save first", async () => {
+  const { a, timers, form, calls } = setup();
+  form.v = "t=1"; a.schedule(PICK_DELAY_MS); timers.advance(PICK_DELAY_MS); await tick();
+  form.v = "t=2"; a.schedule(TYPE_DELAY_MS);
+  let settled = false; const p = a.abandon().then(() => { settled = true; });
+  await tick();
+  assert.equal(settled, false, "Delete waits for the in-flight save");
+  calls[0].ok(); await p;
+  timers.advance(5000); await tick();
+  assert.equal(calls.length, 1, "pending edit dropped");
+  assert.equal(a.dirty(), false);
+});
+
+test("REV-058 #4: auth/family failures show their message with no Retry, and Retry isn't offered", async () => {
+  for (const msg of [SIGNED_OUT_TEXT, NO_FAMILY_TEXT]) {
+    const { a, form, calls } = setup();
+    form.v = "t=x";
+    const p = a.flush(); await tick();
+    calls[0].invalid(msg);
+    assert.equal(await p, false);
+    assert.deepEqual(a.status, { kind: "error", message: msg, retryable: false });
+    assert.equal(await a.flush(), false);
+    assert.equal(calls.length, 1, "not re-sent in a loop");
+  }
+  assert.match(SIGNED_OUT_TEXT, /sign in again/i);
+  assert.doesNotMatch(SIGNED_OUT_TEXT + NO_FAMILY_TEXT, /connection/i);
+});

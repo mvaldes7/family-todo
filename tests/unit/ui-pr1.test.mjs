@@ -23,7 +23,7 @@ test("H4: Enter in the list rename saves; Delete is never the form's default (im
   assert.match(read("app/lists/actions.ts"), /form\.get\("intent"\) === "delete"/);
 });
 
-test("H5: every task-detail field autosaves through saveTaskAction; Complete flushes first; Delete stops it", () => {
+test("H5: every task-detail field autosaves through saveTaskAction; Complete finishes first; Delete abandons", () => {
   assert.match(detail, /return saveTaskAction\(\{\}, fd\);/);
   assert.match(detail, /onChange=\{\(e\) => schedule\(delayFor\(/, "every input/select/switch change schedules a save");
   assert.match(detail, /\}, \[assignee, override, repeat, dueDate, dueTime\]\);/, "state-driven fields and clear buttons");
@@ -33,9 +33,41 @@ test("H5: every task-detail field autosaves through saveTaskAction; Complete flu
   assert.match(detail, /document\.addEventListener\("click", onClick, true\)/, "back pill / tab bar held until saved");
   assert.match(detail, /void a\.flush\(\)\.then\(\(ok\) => \{ if \(ok\) router\.push\(href\);/);
   assert.match(detail, /return \(\) => \{[\s\S]*void a\.flush\(\);\s*\};/, "unmount (swipe back) flushes");
-  assert.match(detail, /void a\.flush\(\)\.then\(\(ok\) => \{ if \(ok\) doneRef\.current\?\.requestSubmit\(\); \}\)/);
-  assert.match(detail, /auto\.current\?\.stop\(\);/);
+  // REV-058 #2: Complete/Delete lock the form, then finish (save exactly what's on screen, then stop) or abandon.
+  assert.match(detail, /<form id="task-form" ref=\{formRef\} inert=\{busy \|\| undefined\}/);
+  assert.match(detail, /if \(!\(await a\.finish\(\)\)\) \{ setEnding\(null\); return; \}[\s\S]*?await completeTaskAction\(\{\}, fd\);\s*a\.resume\(\);/);
+  assert.match(detail, /await a\.abandon\(\);\s*const res = await deleteTaskAction\(\{\}, endFd\(\)\);/);
+  assert.match(detail, /setEnding\("done"\)/);
+  assert.match(detail, /setEnding\("delete"\)/);
+  assert.doesNotMatch(detail, /action=\{(doneAction|delAction)\}/);
   assert.match(detail, /Changes save automatically\./);
+});
+
+test("REV-058 #1: the swipe-back flush reads the remembered snapshot (form ref is null after unmount)", () => {
+  assert.match(detail, /const read = createSnapshotReader\(\(\) => formRef\.current,/);
+  assert.match(detail, /const schedule = \(ms: number\) => \{ readRef\.current\(\); auto\.current\?\.schedule\(ms\); \};/);
+  assert.match(detail, /readRef\.current\(\); auto\.current\?\.schedule\(250\);/);
+});
+
+test("REV-058 #3: only errors and Retry are live; Saving…/Saved are visual only", () => {
+  const hd = detail.slice(detail.indexOf('<header className="task-hd">'), detail.indexOf("</header>"));
+  assert.doesNotMatch(hd, /role="status"/);
+  assert.equal((hd.match(/aria-live/g) ?? []).length, 1);
+  assert.match(hd, /<span className="as-live" aria-live="polite">\s*\{retryable \? <button/);
+  assert.match(hd, /\{retryable \? null : <span className="as-status">\{label\}<\/span>\}/);
+  assert.match(detail, /<div className="detail-msg" aria-live="polite">\{error \?/);
+});
+
+test("REV-058 #4: auth and family failures come back as a non-retryable result, not a thrown error", () => {
+  const act = read("app/tasks/actions.ts");
+  assert.match(act, /if \(e instanceof NotSignedInError\) return \{ error: SIGNED_OUT_TEXT, code: "auth" \};/);
+  assert.match(act, /if \(e instanceof NoFamilyError\) return \{ error: NO_FAMILY_TEXT, code: "auth" \};/);
+  for (const fn of ["saveTaskAction", "completeTaskAction", "deleteTaskAction"]) {
+    const body = act.slice(act.indexOf(`export async function ${fn}`));
+    const block = body.slice(0, body.indexOf("\n}\n"));
+    assert.match(block, /const auth = authResult\(e\);\s*if \(auth\) return auth;/, fn);
+  }
+  assert.doesNotMatch(act, /^export const/m, '"use server" files may only export async functions');
 });
 
 test("H2: due date/time and notes inputs are 16px (no iOS focus zoom)", () => {

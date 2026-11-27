@@ -89,6 +89,9 @@ the public sign-in page only.
 ### PR 1: Forms and keyboard: in progress ([#56](https://github.com/mvaldes7/family-todo/pull/56))
 
 Full autosave was chosen for H5 (instead of a discard prompt).
+Architect approved it (REV-058); its four follow-ups are folded in: the swipe-back save keeps the last snapshot,
+Complete and Delete lock the form and finish or drop autosave first, only errors and Retry are announced, and
+signed-out or removed-from-family failures show a sign-in message with no Retry.
 
 - **H4 (High):** Pressing Enter while renaming a list triggered Delete (the first submit button). Delete is now `type="button"`.
 - **H5 (High):** Task detail dropped unsaved edits without warning. Now every field autosaves and edits are flushed before leaving.

@@ -54,9 +54,9 @@ test("#7 Save on task detail stays on the page like Complete", () => {
   const save = actions.slice(actions.indexOf("export async function saveTaskAction"), actions.indexOf("export async function completeTaskAction"));
   assert.doesNotMatch(save, /redirect\(/);
   assert.match(save, /return \{ ok: \(prev\.ok \?\? 0\) \+ 1 \};/);
-  // PR 1 (H5): autosave replaced the Save button; status shows in the header's polite live region.
+  // PR 1 (H5): autosave replaced the Save button; Saving…/Saved show in the header, visual only (REV-058).
   assert.match(detail, /status\.kind === "saved" \? "Saved"/);
-  assert.match(detail, /className=\{retryable \? "as-status sr-only" : "as-status"\} role="status" aria-live="polite"/);
+  assert.match(detail, /\{retryable \? null : <span className="as-status">\{label\}<\/span>\}/);
 });
 
 test("#8 emoji picker: no redundant Done; a close control and backdrop/Esc still close without picking", () => {
