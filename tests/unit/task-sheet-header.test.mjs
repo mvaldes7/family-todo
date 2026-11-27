@@ -9,11 +9,16 @@ const css = read("app/globals.css");
 const detail = read("app/tasks/[id]/task-detail.tsx");
 const rule = (sel) => { const i = css.indexOf(sel + " {"); assert.ok(i >= 0, `missing ${sel}`); return css.slice(i, css.indexOf("}", i) + 1); };
 
-test("header holds the back pill, a centered title and Save (submits the form from outside it)", () => {
+test("header holds the back pill, a centered title and the autosave status (no Save button)", () => {
   assert.match(detail, /<header className="task-hd">\s*\{back\}\s*<b className="task-hd-t">Edit task<\/b>/);
-  assert.match(detail, /<button type="submit" form="task-form" className="add-pill" disabled=\{busy\}>\{saving \? "Saving…" : "Save"\}<\/button>/);
+  assert.match(detail, /\{retryable \? null : <span className="as-status">\{label\}<\/span>\}/);
+  assert.match(detail, /<span className="as-live" aria-live="polite">\s*\{retryable \? <button type="button" className="as-retry" onClick=\{\(\) => void auto\.current\?\.retry\(\)\}>Retry<\/button> : null\}/);
   assert.match(detail, /<form id="task-form"/);
-  assert.equal((detail.match(/>\{saving \? "Saving…" : "Save"\}</g) ?? []).length, 1, "one Save, in the header");
+  assert.doesNotMatch(detail, /form="task-form"/, "nothing submits the task form any more");
+  assert.doesNotMatch(detail, />Save</);
+  const st = rule(".as-retry");
+  assert.match(st, /min-height: 44px;/);
+  assert.match(st, /font-size: 16px;/);
 });
 
 test("sticky header pads itself by the top inset; shell inset not doubled; avatar hidden on this page", () => {

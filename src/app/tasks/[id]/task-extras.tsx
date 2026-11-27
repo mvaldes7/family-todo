@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useEffect, useRef, useState, useTransition, type FormEvent } from "react";
+import { useFormStatus } from "react-dom";
 import { canAddItem } from "@/lib/form-checks";
 import { reportSave } from "@/lib/save-toast";
 import { decideRename } from "@/lib/rename-blur";
@@ -56,13 +57,23 @@ export function TaskExtras({ taskId, items, comments }: { taskId: string; items:
         <form key={`c-${state.ok ?? 0}`} action={action} className="cm-add">
           <input type="hidden" name="op" value="add-comment" />
           <input type="hidden" name="taskId" value={taskId} />
-          <textarea name="body" placeholder="Add a comment" maxLength={500} rows={2} required aria-label="New comment" />
-          <button className="btn primary sm" disabled={pending}>Post</button>
+          <textarea name="body" placeholder="Add a comment" maxLength={500} rows={2} required aria-label="New comment"
+            onKeyDown={(e) => {
+              // Cmd/Ctrl+Enter posts (plain Enter stays a new line).
+              if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); }
+            }} />
+          <PostButton disabled={pending} />
         </form>
       </section>
       {state.error ? <p className="err detail-err" role="alert">{state.error}</p> : null}
     </>
   );
+}
+
+/** Comment Post button: shows "Posting…" only while this form's own submit is pending. */
+function PostButton({ disabled }: { disabled: boolean }) {
+  const { pending } = useFormStatus();
+  return <button type="submit" className="btn primary sm" disabled={disabled || pending}>{pending ? "Posting…" : "Post"}</button>;
 }
 
 type Pending = { key: number; title: string };

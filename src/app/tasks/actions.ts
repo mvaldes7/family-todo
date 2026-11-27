@@ -9,7 +9,8 @@ import { assignedPayload, togetherDonePayload } from "@/lib/push/payload";
 import { assignmentRecipients, togetherCompletionRecipients } from "@/lib/push/recipients";
 import { notifyLater } from "@/lib/server/push";
 import { safeNext, ValidationError } from "@/lib/validate";
-import { withFamily, withFamilyAlertWrite } from "@/lib/server/data";
+import { NO_FAMILY_TEXT, SIGNED_OUT_TEXT } from "@/lib/autosave";
+import { NoFamilyError, NotSignedInError, withFamily, withFamilyAlertWrite } from "@/lib/server/data";
 
 /** Complete/reopen, then (after commit) push to the rest of the family if a Together task was completed. */
 async function setDoneAndNotify(id: unknown, done: boolean): Promise<void> {
@@ -54,7 +55,14 @@ export async function toggleTaskAction(id: string, done: boolean): Promise<void>
   revalidatePath("/", "layout");
 }
 
-export type SaveTaskState = { error?: string; ok?: number };
+export type SaveTaskState = { error?: string; ok?: number; code?: "auth" };
+
+/** Auth/family failures as a result the client can show (thrown errors reach the client redacted in production). */
+function authResult(e: unknown): SaveTaskState | null {
+  if (e instanceof NotSignedInError) return { error: SIGNED_OUT_TEXT, code: "auth" };
+  if (e instanceof NoFamilyError) return { error: NO_FAMILY_TEXT, code: "auth" };
+  return null;
+}
 
 const fields = (form: FormData) => ({
   title: form.get("title"), notes: form.get("notes"), listId: form.get("listId"), assignee: form.get("assignee"),
@@ -76,6 +84,8 @@ export async function saveTaskAction(prev: SaveTaskState, form: FormData): Promi
     notifyLater(r.who, r.to, assignedPayload(r.actor, r.id, r.title));
   } catch (e) {
     if (e instanceof ValidationError) return { error: e.message };
+    const auth = authResult(e);
+    if (auth) return auth;
     throw e;
   }
   revalidatePath("/", "layout");
@@ -87,6 +97,8 @@ export async function completeTaskAction(_: SaveTaskState, form: FormData): Prom
     await setDoneAndNotify(form.get("id"), form.get("done") === "true");
   } catch (e) {
     if (e instanceof ValidationError) return { error: e.message };
+    const auth = authResult(e);
+    if (auth) return auth;
     throw e;
   }
   // Stay on the detail page: revalidating refreshes it in place with the new state.
@@ -99,6 +111,8 @@ export async function deleteTaskAction(_: SaveTaskState, form: FormData): Promis
     await withFamilyAlertWrite((s) => deleteTask(s, form.get("id")));
   } catch (e) {
     if (e instanceof ValidationError) return { error: e.message };
+    const auth = authResult(e);
+    if (auth) return auth;
     throw e;
   }
   revalidatePath("/", "layout");
