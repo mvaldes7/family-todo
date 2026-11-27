@@ -14,15 +14,11 @@ test("title commit decisions: changed, unchanged, empty, Enter-then-blur once", 
   for (const v of ["Buy milk", "Buy milk"]) if (decideRename(v, "Milk", sent) === "save") { sent = v; saves++; }
   assert.equal(saves, 1);
 });
-test("title saves on blur/Enter through renameTaskAction with only id + title; Escape reverts", () => {
-  assert.match(detail, /onBlur=\{\(e\) => commitTitle\(e\.currentTarget\)\}/);
-  assert.match(detail, /e\.key === "Enter" && !e\.shiftKey/);
-  assert.match(detail, /e\.key === "Escape"[^\n]*value = task\.title/);
-  assert.match(detail, /fd\.set\("id", task\.id\); fd\.set\("title", title\);/);
-  assert.match(detail, /startRename\(\(\) => renameAction\(fd\)\)/);
-  assert.match(detail, /reportSave\(renamed\)/);
-  // select re-sync and 200-char counter untouched
-  assert.match(detail, /syncSelects\(formRef\.current/);
+test("title autosaves with the rest of the task: flush on blur/Enter; Escape reverts; blank never sent", () => {
+  assert.match(detail, /onBlur=\{\(e\) => \{ if \(!e\.currentTarget\.value\.trim\(\)\) revertTitle\(e\.currentTarget\); void auto\.current\?\.flush\(\); \}\}/);
+  assert.match(detail, /e\.key === "Enter" && !e\.shiftKey[^\n]*auto\.current\?\.flush\(\)/);
+  assert.match(detail, /e\.key === "Escape"[^\n]*revertTitle\(e\.currentTarget\)/);
+  assert.match(detail, /if \(!String\(fd\.get\("title"\) \?\? ""\)\.trim\(\)\) fd\.set\("title", savedTitle\.current\)/);
   assert.match(detail, /nearLimit\(len, 200\)/);
 });
 test("renameTaskAction / renameTask update only the title", () => {

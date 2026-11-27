@@ -45,7 +45,8 @@ test("#6 blank title / family name show a message instead of silently doing noth
   for (const [f, label] of [[addTask, "Title"], [detail, "Title"], [manage, "Family name"], [onboarding, "Family name"]]) {
     assert.match(f, /noValidate/);
     assert.ok(f.includes(`blankError(`) && f.includes(`"${label}"`), label);
-    assert.match(f, /role="alert"/);
+    // Task detail autosaves, so its messages are calm: one polite live region instead of role="alert".
+    assert.match(f, f === detail ? /className="detail-msg" aria-live="polite"/ : /role="alert"/);
   }
 });
 
@@ -53,7 +54,9 @@ test("#7 Save on task detail stays on the page like Complete", () => {
   const save = actions.slice(actions.indexOf("export async function saveTaskAction"), actions.indexOf("export async function completeTaskAction"));
   assert.doesNotMatch(save, /redirect\(/);
   assert.match(save, /return \{ ok: \(prev\.ok \?\? 0\) \+ 1 \};/);
-  assert.match(detail, /save\.ok && !saving \? <span className="ok" role="status">Saved<\/span>/);
+  // PR 1 (H5): autosave replaced the Save button; status shows in the header's polite live region.
+  assert.match(detail, /status\.kind === "saved" \? "Saved"/);
+  assert.match(detail, /className=\{retryable \? "as-status sr-only" : "as-status"\} role="status" aria-live="polite"/);
 });
 
 test("#8 emoji picker: no redundant Done; a close control and backdrop/Esc still close without picking", () => {
@@ -62,10 +65,12 @@ test("#8 emoji picker: no redundant Done; a close control and backdrop/Esc still
   assert.match(picker, /onClick=\{\(e\) => e\.target === dlg\.current && close\(\)\}/);
 });
 
-test("detail: after Save the Repeat/Assignee/Color selects re-sync to the persisted values (form auto-reset)", () => {
+test("detail: autosave never submits the form as an action, so React never resets the controlled selects", () => {
   const d = readFileSync(new URL("../../src/app/tasks/[id]/task-detail.tsx", import.meta.url), "utf8");
   assert.match(d, /<form id="task-form" ref=\{formRef\}/);
-  assert.match(d, /if \(save\.ok !== synced\) \{[^}]*setRepeat\(task\.repeat\); setAssignee\(task\.assigneeId \?\? "together"\); setOverride\(task\.color \?\? ""\);/);
-  assert.match(d, /syncSelects\(formRef\.current, \{ repeat, assignee, color: override, dueDate, dueTime \}\);\s*\}, \[save\.ok, repeat, assignee, override, dueDate, dueTime\]\)/);
+  const tag = d.slice(d.indexOf('<form id="task-form"'), d.indexOf(">", d.indexOf("onSubmit=", d.indexOf('<form id="task-form"'))));
+  assert.doesNotMatch(tag, /action=/);
+  assert.doesNotMatch(d, /syncSelects|setSynced/);
+  assert.doesNotMatch(d, /<AlertPicker key=/); // a remount would drop unsaved alert picks
   assert.match(d, /<select name="repeat" value=\{repeat\}/);
 });

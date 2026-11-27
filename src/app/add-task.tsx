@@ -7,6 +7,7 @@ import { addTaskAction, type AddTaskState } from "./tasks/actions";
 import { AlertPicker } from "./alert-picker";
 import { DueClearButton } from "./due-clear";
 import { ownerVars } from "@/lib/accent";
+import { keyboardLift } from "@/lib/save-toast";
 
 type Opt = { id: string; label: string; color?: string };
 
@@ -39,6 +40,16 @@ export function AddTask({ lists, members, me, defaultListId }: { lists: Opt[]; m
     setItem("");
     requestAnimationFrame(() => itemRef.current?.scrollIntoView({ block: "nearest" }));
   };
+  // M2: iOS Safari doesn't resize the layout viewport (or dvh) for the keyboard. While the sheet is open, publish the
+  // keyboard height as --kb so the sheet shrinks above it and focused fields scroll clear of it.
+  useEffect(() => {
+    const vv = window.visualViewport;
+    const d = dlg.current;
+    if (!vv || !d) return;
+    const sync = () => { d.style.setProperty("--kb", `${d.open ? keyboardLift(window.innerHeight, vv.height, vv.offsetTop) : 0}px`); };
+    vv.addEventListener("resize", sync); vv.addEventListener("scroll", sync); d.addEventListener("close", sync);
+    return () => { vv.removeEventListener("resize", sync); vv.removeEventListener("scroll", sync); d.removeEventListener("close", sync); };
+  }, []);
   const whoColor = members.find((m) => m.id === who)?.color ?? null; // null = Together split
   useEffect(() => {
     if (state.ok) {

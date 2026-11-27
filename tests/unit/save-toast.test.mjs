@@ -48,8 +48,9 @@ test("error stays longer and is not overwritten by a success in the same burst",
 
 test("all detail save paths report results; toast is always mounted with live regions", () => {
   const detail = read("app/tasks/[id]/task-detail.tsx");
-  assert.match(detail, /useEffect\(\(\) => \{ reportSave\(save\); \}, \[save\]\);/);
-  assert.match(detail, /syncSelects\(formRef\.current/, "select re-sync after save kept");
+  // Task fields autosave with their own header status (no toast per keystroke); Complete/Delete errors show inline.
+  assert.doesNotMatch(detail, /reportSave\(/);
+  assert.match(detail, /onStatus: setStatus/);
   const extras = read("app/tasks/[id]/task-extras.tsx");
   assert.match(extras, /reportSave\(state\)/);
   assert.match(extras, /reportSave\(res\)/);
