@@ -6,7 +6,8 @@ import pg from "pg";
 import { withUser } from "../../src/db/with-user.ts";
 import { savePushSubscription } from "../../src/lib/data/push.ts";
 import { createTask, deleteTask, setTaskDone, updateTask, getTask } from "../../src/lib/data/tasks.ts";
-import { claimTaskAlerts, getTaskAlertsEnabled, setTaskAlertsEnabled } from "../../src/lib/data/task-alerts.ts";
+import { claimTaskAlerts, getFamilyAlertTimes, getTaskAlertsEnabled, setTaskAlertsEnabled } from "../../src/lib/data/task-alerts.ts";
+import { familySchedule } from "../../src/lib/server/alert-gate-core.ts";
 import { runTaskAlerts } from "../../src/lib/server/task-alerts-core.ts";
 
 const OWNER_URL = process.env.DATABASE_URL;
@@ -148,4 +149,33 @@ test("run: declarative payload to the recipient's own devices, once; disabled = 
   await runTaskAlerts(new Date("2026-09-01T21:36:00Z"), deps);
   assert.equal(calls.filter(([u]) => u.endsWith(R)).length, 0, "idempotent");
   await S(A, (s) => deleteTask(s, t));
+});
+
+test("alert gate: family fire times are unsent, open, opted-in only; a run returns the next schedule", async () => {
+  const after0 = new Date("2031-01-01T00:00:00Z");
+  const mk = (uid, o) => S(uid, (s) => createTask(s, base({ assignee: uid, dueDate: "2031-02-01", dueTime: "10:00", alert: "at", ...o })));
+  const a1 = await mk(A, { alert2: "1h" }); // 18:00Z and 17:00Z (PST)
+  const a2 = await mk(A, { dueDate: "2031-02-02", alert: "day" }); // all-day: 9 AM PST = 17:00Z
+  const done = await mk(A, { dueDate: "2031-02-03" });
+  await S(A, (s) => setTaskDone(s, done, true));
+  const c1 = await mk(C, { dueDate: "2031-02-04" }); // C opted out below
+  await S(C, (s) => setTaskAlertsEnabled(s, false));
+  const mineOnly = (times) => times.filter((t) => t < Date.parse("2031-03-01"));
+  const times = mineOnly(await S(B, (s) => getFamilyAlertTimes(s, after0, 26)));
+  assert.deepEqual(times.map((t) => new Date(t).toISOString()),
+    ["2031-02-01T17:00:00.000Z", "2031-02-01T18:00:00.000Z", "2031-02-02T17:00:00.000Z"], "any member sees the family schedule");
+  // Outsider: not a member -> no schedule at all.
+  const X = `tax-${R}`;
+  await owner.query(`insert into "user"(id, name, email) values ($1, $1, $1 || '@example.test') on conflict do nothing`, [X]);
+  assert.equal(await as(X, (tx) => familySchedule(tx, { familyId: fam, userId: X }, after0, new Date())), null);
+  // A run at the first fire time sends it and returns the next one for the woken family (no polling needed).
+  const now = new Date("2031-02-01T17:00:30Z");
+  const deps = { vapid, sendEnabled: true, origin: "https://ft.example", runAsSystem: system, runAs: as, sendOne: async () => {} };
+  const res = await runTaskAlerts(now, deps, [{ familyId: fam, userId: B }]);
+  assert.equal(res.claimedThrough, now.toISOString());
+  const sched = res.schedules.find((x) => x.familyId === fam);
+  assert.deepEqual(mineOnly(sched.times).map((t) => new Date(t).toISOString()), ["2031-02-01T18:00:00.000Z", "2031-02-02T17:00:00.000Z"]);
+  await S(C, (s) => setTaskAlertsEnabled(s, true));
+  for (const id of [a1, a2, done, c1]) await S(A, (s) => deleteTask(s, id));
+  await owner.query(`delete from "user" where id = $1`, [X]);
 });

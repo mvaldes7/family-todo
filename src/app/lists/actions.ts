@@ -4,7 +4,7 @@ import { createList, deleteList, updateList } from "@/lib/data/lists";
 import { getListDoneHistory } from "@/lib/data/tasks";
 import { listMembers } from "@/lib/family";
 import { ValidationError } from "@/lib/validate";
-import { withFamily } from "@/lib/server/data";
+import { withFamily, withFamilyAlertWrite } from "@/lib/server/data";
 import { doneRowProps } from "../task-view";
 import type { TaskRowProps } from "../task-row";
 
@@ -27,7 +27,7 @@ export async function createListAction(prev: ListState, form: FormData): Promise
 
 export async function updateListAction(prev: ListState, form: FormData): Promise<ListState> {
   const id = form.get("id");
-  if (form.get("intent") === "delete") return run(prev, () => withFamily((s) => deleteList(s, id)));
+  if (form.get("intent") === "delete") return run(prev, () => withFamilyAlertWrite((s) => deleteList(s, id)));
   return run(prev, () => withFamily((s) => updateList(s, id, { name: form.get("name"), emoji: form.get("emoji") })));
 }
 

@@ -3,11 +3,18 @@
   "name": "family-todo-task-alerts",
   "main": "index.mjs",
   "compatibility_date": "2026-11-10",
-  "workers_dev": false,
+  // The app writes alert schedules to POST /v1/schedule (bearer CRON_SECRET) on this Worker's workers.dev URL.
+  "workers_dev": true,
   "preview_urls": false,
   "vars": { "TASK_ALERTS_URL": "https://family-todo-sable.vercel.app/api/cron/task-alerts" },
   "secrets": { "required": ["CRON_SECRET"] },
-  "triggers": { "crons": ["*/5 * * * *"] },
+  // No cron, on purpose: the AlertGate Durable Object alarm wakes the app only when an alert is due.
+  // An empty list makes `wrangler deploy` remove any cron left on the Worker. Guarded by
+  // tests/unit/task-alerts-gate.test.mjs: CI fails if a cron is added here.
+  "triggers": { "crons": [] },
+  "durable_objects": { "bindings": [{ "name": "ALERT_GATE", "class_name": "AlertGate" }] },
+  // SQLite-backed class: the only Durable Object storage available on Workers Free.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AlertGate"] }],
   "observability": {
     "enabled": true,
     "logs": { "enabled": true, "head_sampling_rate": 1 },

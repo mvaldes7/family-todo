@@ -9,11 +9,11 @@ import { assignedPayload, togetherDonePayload } from "@/lib/push/payload";
 import { assignmentRecipients, togetherCompletionRecipients } from "@/lib/push/recipients";
 import { notifyLater } from "@/lib/server/push";
 import { safeNext, ValidationError } from "@/lib/validate";
-import { withFamily } from "@/lib/server/data";
+import { withFamily, withFamilyAlertWrite } from "@/lib/server/data";
 
 /** Complete/reopen, then (after commit) push to the rest of the family if a Together task was completed. */
 async function setDoneAndNotify(id: unknown, done: boolean): Promise<void> {
-  const r = await withFamily(async (s, m) => {
+  const r = await withFamilyAlertWrite(async (s, m) => {
     const before = await getTask(s, id);
     await setTaskDone(s, id, done);
     if (!before) return null;
@@ -27,7 +27,7 @@ export type AddTaskState = { error?: string; ok?: number };
 
 export async function addTaskAction(prev: AddTaskState, form: FormData): Promise<AddTaskState> {
   try {
-    const r = await withFamily(async (s, m) => {
+    const r = await withFamilyAlertWrite(async (s, m) => {
       const id = await createTask(s, {
         title: form.get("title"), listId: form.get("listId"), assignee: form.get("assignee"),
         dueDate: form.get("dueDate"), dueTime: form.get("dueTime"), important: form.get("important"), urgent: form.get("urgent"),
@@ -66,7 +66,7 @@ const fields = (form: FormData) => ({
 /** Detail screen Save: stays on the detail page like Complete (refreshed in place, "Saved" shown); errors stay with the message. */
 export async function saveTaskAction(prev: SaveTaskState, form: FormData): Promise<SaveTaskState> {
   try {
-    const r = await withFamily(async (s, m) => {
+    const r = await withFamilyAlertWrite(async (s, m) => {
       const id = form.get("id");
       const before = await getTask(s, id);
       await updateTask(s, id, fields(form));
@@ -96,7 +96,7 @@ export async function completeTaskAction(_: SaveTaskState, form: FormData): Prom
 
 export async function deleteTaskAction(_: SaveTaskState, form: FormData): Promise<SaveTaskState> {
   try {
-    await withFamily((s) => deleteTask(s, form.get("id")));
+    await withFamilyAlertWrite((s) => deleteTask(s, form.get("id")));
   } catch (e) {
     if (e instanceof ValidationError) return { error: e.message };
     throw e;

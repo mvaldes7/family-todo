@@ -1,6 +1,7 @@
 import "server-only";
 import webpush from "web-push";
 import { authBaseUrl } from "../config.ts";
+import type { GateFamily } from "../alert-gate.ts";
 import type { SendFn } from "../push/send.ts";
 import { isTaskAlertsSendEnabled } from "../task-alerts.ts";
 import { runAsSystem, runAsUser } from "./db.ts";
@@ -13,7 +14,7 @@ const sendOne: SendFn = (t, body, vapid) => webpush.sendNotification(
   { vapidDetails: vapid, TTL: 60 * 60, urgency: "high", timeout: 10_000 },
 );
 
-export const runTaskAlertsNow = (now: Date) => runTaskAlerts(now, {
+export const runTaskAlertsNow = (now: Date, woken: GateFamily[] = []) => runTaskAlerts(now, {
   vapid: getVapid(), sendEnabled: isTaskAlertsSendEnabled(), origin: authBaseUrl(), runAsSystem, runAs: runAsUser, sendOne,
   log: (m) => console.error(m),
-});
+}, woken);

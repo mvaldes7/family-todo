@@ -33,7 +33,7 @@ database only as a restricted role.
 | Data access | `withFamily()` / `withSessionUser()` take identity from the session and run inside `withUser()` | `src/lib/server/data.ts`, `src/db/with-user.ts` |
 | Push | `web-push`, payloads and lock-screen redaction, recipients | `src/lib/push/`, `src/lib/server/push.ts` |
 | Daily summary | Vercel Cron at 16:00 and 17:00 UTC calls `/api/cron/daily-summary` | `vercel.json`, `src/lib/daily-summary.ts`, `src/lib/server/daily-summary*.ts` |
-| Task alerts | Cloudflare Worker `family-todo-task-alerts` calls `/api/cron/task-alerts` every 5 minutes | `workers/task-alerts/`, `src/lib/task-alerts.ts`, `src/lib/server/task-alerts*.ts` |
+| Task alerts | Gated: task writes push each family's next fire times to the `AlertGate` Durable Object in Cloudflare Worker `family-todo-task-alerts`; its alarm calls `/api/cron/task-alerts` only when an alert is due (no cron, no polling). Paused in prod since Nov 27, 2026 (Neon quota) until the gated Worker ships | `workers/task-alerts/`, `src/lib/alert-gate.ts`, `src/lib/server/alert-gate*.ts`, `src/lib/task-alerts.ts`, `src/lib/server/task-alerts*.ts` |
 | Pages | `/` (Today), `/my-tasks`, `/matrix`, `/lists`, `/tasks/[id]`, `/activity`, `/family`, `/invite`, `/onboarding`, `/sign-in` | `src/app` |
 | Hosting | Vercel (Hobby), production deploys from `main` | |
 | CI | GitHub Actions: `checks` (lint, typecheck, unit, build) and `db (migrations + RLS tests)` on throwaway Postgres 17 | `.github/workflows/ci.yml` |
@@ -84,6 +84,10 @@ URL) before running either command.
   action from merging and needs Mike's approval each time.
 - **Task-alert fallback.** `task-alerts.yml` runs only when the repository variable `FAMILY_TODO_TASK_ALERTS` is
   `'true'`. It must stay `false`; the Cloudflare Worker is the production scheduler.
+- **Neon budget: never poll.** Neon free is 100 CU-hours/month; a request every 5 minutes keeps compute awake 24/7
+  (~6 CU-h/day) and exhausted it on Nov 27, 2026. Nothing may call the app or DB on a fixed short schedule. Task
+  alerts go through the alert gate (`workers/task-alerts/README.md`); `wrangler.jsonc` keeps `"crons": []` and CI
+  fails if a cron is added. Any new write path that changes alert fire times must use `withFamilyAlertWrite()`.
 - **Feature flags.** The two cron pipelines are off unless `DAILY_SUMMARY_SEND=1` or `TASK_ALERTS_SEND=1`.
   Immediate Web Push (task assigned, a Together task completed, a new comment) is not gated by those flags;
   `notifyLater()` (`src/lib/server/push.ts`) sends whenever the `VAPID_*` keys are set. Do not point local or

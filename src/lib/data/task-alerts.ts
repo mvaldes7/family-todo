@@ -28,3 +28,28 @@ export async function claimTaskAlerts(tx: Queryable, now: Date, windowMinutes: n
     dueAt: r.due_at as Date, timeZone: String(r.time_zone), slot: Number(r.slot) === 2 ? 2 : 1,
   }));
 }
+
+/** True when s.userId is (still) a member of s.familyId. Read under RLS as that user. */
+export async function isFamilyMember(s: Scope): Promise<boolean> {
+  const { rows } = await s.tx.query("select 1 from family_members where family_id = $1 and user_id = $2", [s.familyId, s.userId]);
+  return rows.length > 0;
+}
+
+/**
+ * Upcoming unsent fire times (epoch ms) for the family's open tasks whose recipient (assignee, else creator) has
+ * alerts on, after `after`, soonest first. A superset of what the claim will send (device checks happen at send
+ * time), so the gate may wake the app for an alert that turns out to have no device, never the other way round.
+ */
+export async function getFamilyAlertTimes(s: Scope, after: Date, limit: number): Promise<number[]> {
+  const { rows } = await s.tx.query(
+    `select (extract(epoch from x.fire_at) * 1000)::bigint as ms
+       from (select t.alert_at as fire_at, coalesce(t.assignee_id, t.created_by) as rcpt from tasks t
+              where t.family_id = $1 and t.completed_at is null and t.alert_sent_at is null and t.alert_at > $2
+             union all
+             select t.alert2_at, coalesce(t.assignee_id, t.created_by) from tasks t
+              where t.family_id = $1 and t.completed_at is null and t.alert2_sent_at is null and t.alert2_at > $2) x
+      where exists (select 1 from family_members m where m.family_id = $1 and m.user_id = x.rcpt and m.task_alerts_enabled)
+      group by x.fire_at order by x.fire_at limit $3`,
+    [s.familyId, after.toISOString(), limit]);
+  return rows.map((r) => Number(r.ms));
+}
