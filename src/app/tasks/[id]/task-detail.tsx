@@ -1,12 +1,13 @@
 "use client";
 import { CUSTOM_UNITS, REPEAT_OPTIONS } from "@/lib/recurrence";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import type React from "react";
 import { COLOR_CHOICES, colorName } from "@/lib/task-color";
 import { ownerVars } from "@/lib/accent";
 import { initial } from "@/lib/format";
 import { blankError, nearLimit } from "@/lib/form-checks";
+import { runComplete, runDelete, type EndError } from "@/lib/task-end";
 import { createAutosave, createSnapshotReader, delayFor, shouldHoldLink, type AutosaveStatus } from "@/lib/autosave";
 import { AlertPicker } from "../../alert-picker";
 import { DueClearButton } from "../../due-clear";
@@ -25,7 +26,7 @@ const swatch = (c: string | null) => (c ? { background: c } : undefined);
 export function TaskDetail({ task, lists, members, from, back }: { task: DetailTask; lists: Opt[]; members: Opt[]; from: string; back: React.ReactNode }) {
   // Complete / Delete: called directly (not as form actions) so autosave can be finished or abandoned first.
   const [ending, setEnding] = useState<"done" | "delete" | null>(null);
-  const [endError, setEndError] = useState<string | null>(null);
+  const [endError, setEndError] = useState<EndError | null>(null);
   const [, startEnd] = useTransition();
   const [assignee, setAssignee] = useState(task.assigneeId ?? "together");
   const [override, setOverride] = useState(task.color ?? "");
@@ -112,34 +113,23 @@ export function TaskDetail({ task, lists, members, from, back }: { task: DetailT
   const shown = override || memberColor; // null = Together split
   const busy = ending !== null;
   const endFd = () => { const fd = new FormData(); fd.set("id", task.id); fd.set("from", from); return fd; };
-  // Complete: lock the form, persist exactly what is on screen, stop autosave, then complete, so no late edit can
-  // land on the completed row and a repeating task's next occurrence copies the latest fields.
+  // Complete / Delete (src/lib/task-end.ts): lock the form, settle autosave, act. A thrown action (network, 500)
+  // still unlocks the page and resumes autosave; a successful Delete's redirect is re-thrown for Next to navigate.
   const complete = () => {
     const a = auto.current;
     if (!a || ending) return;
-    setEnding("done"); setEndError(null);
-    startEnd(async () => {
-      if (!(await a.finish())) { setEnding(null); return; } // save failed: its error shows; nothing completed
-      const fd = endFd(); fd.set("done", task.done ? "false" : "true");
-      const res = await completeTaskAction({}, fd);
-      a.resume(); setEnding(null);
-      if (res.error) setEndError(res.error);
-    });
+    const fd = endFd(); fd.set("done", task.done ? "false" : "true");
+    startEnd(() => runComplete({ auto: a, call: () => completeTaskAction({}, fd), setEnding, setError: setEndError }));
   };
-  // Delete: lock the form, drop pending edits and wait for any in-flight save, then delete (redirects on success).
-  const remove = () => {
+  const remove = (ask = true) => {
     const a = auto.current;
-    if (!a || ending || !confirm(`Delete "${task.title}"?`)) return;
-    setEnding("delete"); setEndError(null);
-    startEnd(async () => {
-      await a.abandon();
-      const res = await deleteTaskAction({}, endFd());
-      if (res?.error) { a.resume(); setEnding(null); setEndError(res.error); }
-    });
+    if (!a || ending || (ask && !confirm(`Delete "${task.title}"?`))) return;
+    startEnd(() => runDelete({ auto: a, call: () => deleteTaskAction({}, endFd()), setEnding, setError: setEndError, rethrow: unstable_rethrow }));
   };
   const saveError = status.kind === "error" ? status.message : null;
   const retryable = status.kind === "error" && status.retryable;
-  const error = blank ?? saveError ?? endError;
+  const error = blank ?? saveError ?? endError?.message ?? null;
+  const endRetry = !blank && !saveError ? endError?.retry ?? null : null;
   const label = status.kind === "saving" ? "Saving…" : status.kind === "saved" ? "Saved" : status.kind === "error" ? "Not saved" : "";
   return (
     <>
@@ -252,7 +242,10 @@ export function TaskDetail({ task, lists, members, from, back }: { task: DetailT
         </section>
         <p className="detail-hint">Changes save automatically.</p>
       </form>
-      <div className="detail-msg" aria-live="polite">{error ? <p className="err detail-err">{error}</p> : null}</div>
+      <div className="detail-msg" aria-live="polite">
+        {error ? <p className="err detail-err">{error}</p> : null}
+        {endRetry ? <button type="button" className="as-retry detail-retry" disabled={busy} onClick={() => (endRetry === "done" ? complete() : remove(false))}>Retry</button> : null}
+      </div>
       {/* Kept as <form>s (same layout as before); submit runs the lock-then-act flows above, never a form action. */}
       <form className="detail-actions" onSubmit={(e) => { e.preventDefault(); complete(); }}>
         <button type="submit" className={task.done ? "btn big undo" : "btn big complete"} disabled={busy}>

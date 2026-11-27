@@ -18,6 +18,8 @@ const realTimers: Timers = { set: (fn, ms) => setTimeout(fn, ms), clear: (h) => 
 /** Typing waits for a pause; picks, switches and dates save almost at once. */
 export const TYPE_DELAY_MS = 900;
 export const PICK_DELAY_MS = 250;
+/** Longest Delete waits for an in-flight save to settle. */
+export const ABANDON_TIMEOUT_MS = 4000;
 export const NETWORK_ERROR = "Couldn't save. Check your connection and try again.";
 /** Auth/family failures (mapped by the task actions; shown without Retry). */
 export const SIGNED_OUT_TEXT = "You're signed out. Sign in again, then redo this change.";
@@ -119,9 +121,15 @@ export function createAutosave(opts: {
       return ok;
     },
     /** Delete is starting: drop pending edits and wait until any in-flight save has settled. */
-    async abandon(): Promise<void> {
+    async abandon(timeoutMs = ABANDON_TIMEOUT_MS): Promise<void> {
       stopped = true; clearTimer();
-      await chain.catch(() => true);
+      // Bounded: a hung save must not block Delete forever (a late save on a deleted row just fails).
+      let h: unknown = null;
+      await Promise.race([
+        chain.catch(() => true),
+        new Promise<void>((r) => { h = timers.set(r, timeoutMs); }),
+      ]);
+      if (h !== null) timers.clear(h);
     },
     /** Complete/Delete finished or failed and the page stays: start autosaving again from what is on screen. */
     resume() { stopped = false; frozen = null; rejected = null; saved = opts.read(); },

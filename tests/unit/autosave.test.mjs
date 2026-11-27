@@ -161,7 +161,7 @@ test("shouldHoldLink: in-app plain clicks are held; new tab, modified, other ori
 });
 
 // ---- REV-058 follow-ups ----
-import { createSnapshotReader, SIGNED_OUT_TEXT, NO_FAMILY_TEXT } from "../../src/lib/autosave.ts";
+import { createSnapshotReader, SIGNED_OUT_TEXT, NO_FAMILY_TEXT, ABANDON_TIMEOUT_MS } from "../../src/lib/autosave.ts";
 
 test("REV-058 #1: snapshot reader keeps the last snapshot once the form is gone (swipe-back flush)", async () => {
   let form = { v: "notes=a" };
@@ -237,4 +237,32 @@ test("REV-058 #4: auth/family failures show their message with no Retry, and Ret
   }
   assert.match(SIGNED_OUT_TEXT, /sign in again/i);
   assert.doesNotMatch(SIGNED_OUT_TEXT + NO_FAMILY_TEXT, /connection/i);
+});
+
+test("REV-059: a save queued behind a failing one is skipped (no duplicate), then Retry sends once and succeeds", async () => {
+  const { a, timers, form, calls } = setup();
+  form.v = "t=1"; a.schedule(PICK_DELAY_MS); timers.advance(PICK_DELAY_MS); await tick();
+  const queued = a.flush(); // queued behind the in-flight save
+  calls[0].fail();
+  assert.equal(await queued, false, "queued request ends at the failure");
+  assert.equal(calls.length, 1, "no duplicate re-send");
+  assert.equal(a.status.retryable, true);
+  const r = a.retry(); await tick();
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].snap, "t=1");
+  calls[1].ok();
+  assert.equal(await r, true);
+  assert.equal(a.dirty(), false);
+});
+
+test("REV-059: abandon() stops waiting for a hung save after its timeout", async () => {
+  const { a, timers, form, calls } = setup();
+  form.v = "t=1"; a.schedule(PICK_DELAY_MS); timers.advance(PICK_DELAY_MS); await tick();
+  assert.equal(calls.length, 1); // never resolved: hung
+  let done = false; const p = a.abandon(3000).then(() => { done = true; });
+  await tick(); assert.equal(done, false);
+  timers.advance(2999); await tick(); assert.equal(done, false);
+  timers.advance(1); await p;
+  assert.equal(done, true);
+  assert.equal(ABANDON_TIMEOUT_MS >= 2000 && ABANDON_TIMEOUT_MS <= 6000, true);
 });

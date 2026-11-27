@@ -422,6 +422,7 @@ h2.sec { margin: 0; }
 .as-retry:active { opacity: .85; }
 .detail-hint { padding: 0 20px; margin: 4px 0 0; font-size: 13px; color: #6f6c84; }
 .detail-msg:empty { display: none; }
+.detail-msg .detail-retry { margin: 0 20px 8px; }
 
 /* Add sheet hierarchy: header Add is the primary pill; checklist Add (add sheet + task detail) is a quiet outline button. */
 .add-pill { min-height: 44px; min-width: 64px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-fg); font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 28%, transparent); transition: background-color .15s ease, color .15s ease, box-shadow .15s ease, opacity .15s ease; }

@@ -92,6 +92,8 @@ Full autosave was chosen for H5 (instead of a discard prompt).
 Architect approved it (REV-058); its four follow-ups are folded in: the swipe-back save keeps the last snapshot,
 Complete and Delete lock the form and finish or drop autosave first, only errors and Retry are announced, and
 signed-out or removed-from-family failures show a sign-in message with no Retry.
+REV-059: if Complete or Delete fails (network or server error), the page unlocks, autosave resumes and the error shows
+with Retry; a successful Delete still navigates away.
 
 - **H4 (High):** Pressing Enter while renaming a list triggered Delete (the first submit button). Delete is now `type="button"`.
 - **H5 (High):** Task detail dropped unsaved edits without warning. Now every field autosaves and edits are flushed before leaving.

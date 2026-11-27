@@ -35,10 +35,13 @@ test("H5: every task-detail field autosaves through saveTaskAction; Complete fin
   assert.match(detail, /return \(\) => \{[\s\S]*void a\.flush\(\);\s*\};/, "unmount (swipe back) flushes");
   // REV-058 #2: Complete/Delete lock the form, then finish (save exactly what's on screen, then stop) or abandon.
   assert.match(detail, /<form id="task-form" ref=\{formRef\} inert=\{busy \|\| undefined\}/);
-  assert.match(detail, /if \(!\(await a\.finish\(\)\)\) \{ setEnding\(null\); return; \}[\s\S]*?await completeTaskAction\(\{\}, fd\);\s*a\.resume\(\);/);
-  assert.match(detail, /await a\.abandon\(\);\s*const res = await deleteTaskAction\(\{\}, endFd\(\)\);/);
-  assert.match(detail, /setEnding\("done"\)/);
-  assert.match(detail, /setEnding\("delete"\)/);
+  // Flow logic lives in src/lib/task-end.ts (tested in task-end.test.mjs).
+  const end = read("lib/task-end.ts");
+  assert.match(end, /if \(!\(await auto\.finish\(\)\)\) \{ setEnding\(null\); return; \}/);
+  assert.match(end, /\} finally \{\s*auto\.resume\(\);\s*setEnding\(null\);/);
+  assert.match(end, /await auto\.abandon\(\);/);
+  assert.match(detail, /runComplete\(/);
+  assert.match(detail, /runDelete\(/);
   assert.doesNotMatch(detail, /action=\{(doneAction|delAction)\}/);
   assert.match(detail, /Changes save automatically\./);
 });
@@ -55,7 +58,7 @@ test("REV-058 #3: only errors and Retry are live; Saving…/Saved are visual onl
   assert.equal((hd.match(/aria-live/g) ?? []).length, 1);
   assert.match(hd, /<span className="as-live" aria-live="polite">\s*\{retryable \? <button/);
   assert.match(hd, /\{retryable \? null : <span className="as-status">\{label\}<\/span>\}/);
-  assert.match(detail, /<div className="detail-msg" aria-live="polite">\{error \?/);
+  assert.match(detail, /<div className="detail-msg" aria-live="polite">\s*\{error \?/);
 });
 
 test("REV-058 #4: auth and family failures come back as a non-retryable result, not a thrown error", () => {
