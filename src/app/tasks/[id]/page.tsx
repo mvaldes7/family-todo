@@ -45,9 +45,9 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
   return (
     <div className={owner ? "task-page own" : "task-page own own-b"} style={owner ? ({ "--c": owner } as React.CSSProperties) : undefined}>
       <SaveToast />
-      <nav className="back back-pill"><Link href={from}><span className="back-chev" aria-hidden="true">‹</span>{backLabel}</Link></nav>
       <TaskDetail
         from={from}
+        back={<nav className="back back-pill"><Link href={from}><span className="back-chev" aria-hidden="true">‹</span><span className="back-l">{backLabel}</span></Link></nav>}
         task={{
           id: task.id, title: task.title, notes: task.notes ?? "", listId: task.listId, assigneeId: task.assigneeId,
           color: task.color, important: task.important, urgent: task.isUrgent, done: Boolean(task.completedAt), dueDate: due.date, dueTime: due.time,

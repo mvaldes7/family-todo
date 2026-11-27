@@ -44,10 +44,12 @@ test("pages with the floating + get bottom room for it (Today, My Tasks, lists, 
   assert.match(css, /\.shell:has\(\.fab\) \{ padding-bottom: calc\(96px \+ 60px \+ 16px \+ env\(safe-area-inset-bottom\)\); \}/);
 });
 
-test("detail + add sheet: owner title bar, tinted cards, selected-person bar, colored title underline", () => {
+test("detail + add sheet: owner-tinted title field, tinted cards, selected-person bar", () => {
   assert.match(read("app/tasks/[id]/page.tsx"), /className=\{owner \? "task-page own" : "task-page own own-b"\}/);
   assert.match(read("app/tasks/[id]/task-detail.tsx"), /className=\{shown \? "detail own" : "detail own own-b"\}/);
-  assert.match(css, /\.task-page \.detail-title::before \{[^}]*background: var\(--c\)/);
+  // The owner color moved from a 4px bar beside the title into the title field's tint (see title-inputs.test.mjs).
+  assert.doesNotMatch(css, /\.task-page \.detail-title::before/);
+  assert.match(css, /\.title-field \{ --tc: var\(--c, var\(--accent\)\);/);
   const add = read("app/add-task.tsx");
   assert.match(add, /onChange=\{\(\) => setWho\(m\.id\)\}/);
   assert.match(add, /setWho\(me\)/, "reset restores the default person");

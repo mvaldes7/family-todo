@@ -50,3 +50,14 @@ export function accentVars(color: string | null | undefined): Record<string, str
   const c = color && parseHex(color) ? color.toLowerCase() : FALLBACK_ACCENT;
   return { "--accent": c, "--accent-fg": accentFg(c), "--accent-ink": accentInk(c) };
 }
+
+/**
+ * Task owner color for a form (add sheet + task detail): --c tints the title field and --c-ink, a shade that
+ * reaches 4.5:1 on white, draws its focus border and caret. Together (null) returns nothing, so CSS falls back
+ * to the signed-in person's --accent / --accent-ink.
+ */
+export function ownerVars(color: string | null | undefined): Record<string, string> | undefined {
+  if (!color || !parseHex(color)) return undefined;
+  const c = color.toLowerCase();
+  return { "--c": c, "--c-ink": accentInk(c) };
+}

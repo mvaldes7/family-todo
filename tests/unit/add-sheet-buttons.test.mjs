@@ -1,12 +1,13 @@
-// Add sheet: header Add is a filled accent pill (>=44px, disabled until trimmed title); checklist Add is an outline button.
+// Add sheet: header Add is a filled accent pill (>=44px, looks off until trimmed title, still focusable); checklist Add is an outline button.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const src = readFileSync(new URL("../../src/app/add-task.tsx", import.meta.url), "utf8");
 const css = readFileSync(new URL("../../src/app/globals.css", import.meta.url), "utf8");
 
-test("header Add is a filled pill, disabled until the trimmed title is non-empty", () => {
-  assert.match(src, /<button type="submit" className="add-pill" disabled=\{pending \|\| !hasText\}>/);
+test("header Add is a filled pill that lights up once the trimmed title is non-empty (aria-disabled, not disabled, until then)", () => {
+  assert.match(src, /<button type="submit" className="add-pill" disabled=\{pending\} aria-disabled=\{!hasText \|\| undefined\}>/);
+  assert.match(css, /\.add-pill\[aria-disabled="true"\] \{ background: #ecebf3; color: #5d5a70; box-shadow: none;/);
   assert.match(src, /setHasText\(e\.currentTarget\.value\.trim\(\) !== ""\)/);
   assert.match(src, /setHasText\(false\); \}\}/, "reset dims it again");
   assert.match(css, /\.add-pill \{ min-height: 44px;[^}]*background: var\(--accent\); color: var\(--accent-fg\);/);
