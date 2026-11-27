@@ -56,22 +56,104 @@ with Mike's approval.
 - Clear buttons (44px, no emoji) for the due date and time on task detail and the add-task sheet. Clearing the date also resets alerts to None and Repeat to Never; clearing only the time makes the task all-day ([#46](https://github.com/mvaldes7/family-todo/pull/46), Nov 15).
 - Next.js 16.4.5 security upgrade, November 2026 advisories ([#47](https://github.com/mvaldes7/family-todo/pull/47), Nov 16).
 
+### Late November (Nov 18 - 27, 2026)
+
+- List pages show older completed tasks in a collapsible Done section ([#52](https://github.com/mvaldes7/family-todo/pull/52), Nov 18).
+- Scrolled titles stay out from under the iOS status bar ([#53](https://github.com/mvaldes7/family-todo/pull/53), Nov 21).
+- Gated task alerts, app side ([#54](https://github.com/mvaldes7/family-todo/pull/54), merged Nov 27, 11:28 AM PST). The every-5-minute
+  Worker cron kept Neon awake around the clock and used up the 100 CU-hour free quota on Nov 27; the cron was removed
+  that morning, pausing per-task alerts (daily summary unchanged). With #54 the app pushes each family's next alert
+  times to a free SQLite-backed Durable Object whose alarm wakes the app only when an alert is due. No DB migration.
+  Merging deployed only the app, where gate sync stays off until `TASK_ALERT_GATE_URL` is set; the remaining prod
+  steps are under Planned.
+- Task title field and task detail header ([#55](https://github.com/mvaldes7/family-todo/pull/55), Nov 27). The title on the add sheet and
+  task detail is a soft rounded field tinted in the task owner's color; the add sheet's Add stays neutral until a title
+  is typed. Task detail uses the add sheet's header layout in a sticky bar that owns the top safe-area inset; the
+  header avatar is hidden there.
+
 ## In progress
 
-- Gated task alerts (Nov 27, 2026). The every-5-minute Worker cron kept Neon awake around the clock and used up the
-  100 CU-hour free quota on Nov 27; the cron was removed that morning, pausing per-task alerts (daily summary
-  unchanged). The fix: the app pushes each family's next alert times to a free SQLite-backed Durable Object, whose
-  alarm wakes the app only when an alert is due. No DB migration. Needs Mike's approval to deploy (see the PR).
+- UI audit PR 1, "Forms and keyboard" ([#56](https://github.com/mvaldes7/family-todo/pull/56), open, not merged). Task detail autosaves every
+  field (full autosave chosen for H5; the header Save button became a save status with Retry), Enter in a list rename
+  saves instead of deleting, 16px inputs so iOS doesn't zoom, and the add sheet follows the iOS keyboard. Details in
+  the UI audit plan below.
 
-- List pages show older completed tasks in a collapsible Done section (this PR).
+## UI audit plan (Nov 27, 2026)
 
-- Task title field and task detail header (Nov 27, 2026). The title on the add sheet and task detail is a soft
-  rounded field tinted in the task owner's color, with a 2px focus ring; the add sheet's Add stays neutral until a
-  title is typed. Task detail now uses the add sheet's header layout (back, "Edit task", Save) in a sticky bar that
-  owns the top safe-area inset, so nothing sits under the iPhone clock and battery. The header avatar is hidden on
-  task detail, and Save moved from the bottom of the page to the header.
+A full UI audit of the app against the web-interface-guidelines and make-interfaces-feel-better skills: 26 findings
+(5 High, 7 Medium, 14 Low), batched into three PRs. None of them touch the DB, env vars, migrations or deploys.
+Measured in Chrome at 390x844, 360x740, 844x390 and 1280x800 against a local fake-data copy; live prod was checked on
+the public sign-in page only.
+
+### PR 1: Forms and keyboard: in progress ([#56](https://github.com/mvaldes7/family-todo/pull/56))
+
+Full autosave was chosen for H5 (instead of a discard prompt).
+
+- **H4 (High):** Pressing Enter while renaming a list triggered Delete (the first submit button). Delete is now `type="button"`.
+- **H5 (High):** Task detail dropped unsaved edits without warning. Now every field autosaves and edits are flushed before leaving.
+- **H2 (High):** Task detail Due date/time and Notes were under 16px, so iOS zoomed on focus. Now 16px.
+- **M1 (Medium):** No `scroll-padding-top`, so focused fields could sit under the sticky task header (REV-057).
+- **M2 (Medium):** The add sheet relied on `interactive-widget`/`dvh` for the iOS keyboard, which iOS ignores. Now tracks `visualViewport`.
+- **L1 (Low):** Stale comment at `globals.css:104` about the back pill and the top inset (REV-057).
+- **L9 (Low):** Comments had no Cmd/Ctrl+Enter; Post and list Add had no pending label.
+
+### PR 2: Tap targets and safe areas: planned
+
+- **H1 (High):** Daily controls under 44px on iPhone: range chips, person switcher and chip, list Edit and row link, back links, add sheet Cancel, Who radios and Important/Urgent rows, checklist Move up/down/Delete.
+- **M3 (Medium):** Near-miss targets at 40-42px (`.btn.sm`, search field, row checkbox, person switcher).
+- **M4 (Medium):** Dead zones in task and list rows (only the text is tappable).
+- **L2 (Low):** `.safe-top` and `.task-hd` live under `.shell` (REV-057).
+- **L3 (Low):** Landscape left/right safe-area insets are unused, so edge tabs sit under the sensor housing (REV-057).
+- **L10 (Low):** "Older activity" is an inline `<a class="btn sm">`.
+- **L14 (Low):** `touch-action: manipulation` and tap highlight are set only on a few controls.
+
+### PR 3: Contrast, icons and polish: planned (after Mike's decisions below)
+
+- **H3 (High):** Text contrast below WCAG AA (row meta, section labels, tab labels, overdue text, Mark complete).
+- **M5 (Medium):** Emoji in UI chrome: the Important star becomes an inline SVG.
+- **M6 (Medium):** White label on the account accent is 3.93:1 for 15-17px bold buttons.
+- **M7 (Medium):** Every page has the same `<title>`.
+- **L4 (Low):** Leftover `.title-in` rule makes checklist "Add item" 20px; dead CSS from #55.
+- **L5 (Low):** No skip link; desktop Tab order goes through every task before the nav.
+- **L6 (Low):** Focus indicators are inconsistent.
+- **L7 (Low):** No hover states on desktop; the tab bar spans the full 1280px width.
+- **L8 (Low):** Text glyphs as icons (tab bar, checklist, plus) become SVGs.
+- **L11 (Low):** Color swatches are announced as hex codes; the Matrix person menu has no Esc.
+- **L12 (Low):** Section labels aren't headings; small typographic polish (tabular numbers, text wrapping).
+- **L13 (Low):** Small contrast and theming leftovers ("Saved" green, back-pill text, `theme-color`).
+
+### Decisions needed from Mike before PR 3
+
+- **M6 button contrast:** (A) raise the white-label threshold to 4.5:1, so light accents get dark text; (B) fill
+  buttons with a darker shade of the account color, keeping white labels (the audit leans toward B); or (C) keep as is and document
+  it as an accepted deviation.
+- **L13 `theme-color`:** change it from blue `#3b7bf6` to the page background `#f7f7fb`. This changes the browser
+  toolbar color in Safari and Chrome, not the installed app's status bar.
+- (Decided Nov 27: H5 is full autosave, not a discard prompt.)
+
+### Architect's REV-057 follow-ups from #55
+
+- M1 and L1 in PR 1; L2 and L3 in PR 2.
+
+### Needs a real iPhone check
+
+Chromium has no iOS safe-area insets or on-screen keyboard, so these can only be confirmed on a device:
+
+- Add sheet with the keyboard up: focusing Notes and the checklist field keeps them visible above the keyboard (M2).
+- Task detail Notes and Due date/time no longer zoom the page on focus (H2).
+- Task detail header (status and Retry) and focused fields stay clear of the clock and battery (M1, safe area).
+- Autosave on iOS: edit Notes, then swipe back or switch apps right away; the edit is there when you reopen (H5).
+- Landscape: edge tabs and controls clear the side insets (L3, PR 2).
+- 44px targets feel right on the checklist row at 360px (H1, PR 2).
 
 ## Planned / backlog
+
+- Task alerts, remaining prod steps for #54 (each needs Mike's OK): deploy the `family-todo-task-alerts` Worker, which
+  creates the free `AlertGate` Durable Object; add the `TASK_ALERT_GATE_URL` Vercel env var (not a secret); then
+  redeploy the app once. Per-task alerts stay paused until these steps are done; Neon's free quota resets around
+  Dec 1 (UTC), after which alerts can resume. The daily summary is unaffected.
+- Re-invite Emma: her invites expired on Nov 2.
+- Optional cleanup (needs Mike's OK): remove the stray `miggyman7` user and the "Our Family" family.
 
 - Pre-existing `pnpm audit` findings in esbuild and minimatch, left out of scope in #47.
 - The daily summary times are tuned for Pacific time; family members in other time zones would need more cron times (noted in #41).
