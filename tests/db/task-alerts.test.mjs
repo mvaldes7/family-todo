@@ -155,7 +155,7 @@ test("alert gate: family fire times are unsent, open, opted-in only; a run retur
   const after0 = new Date("2031-01-01T00:00:00Z");
   const mk = (uid, o) => S(uid, (s) => createTask(s, base({ assignee: uid, dueDate: "2031-02-01", dueTime: "10:00", alert: "at", ...o })));
   const a1 = await mk(A, { alert2: "1h" }); // 18:00Z and 17:00Z (PST)
-  const a2 = await mk(A, { dueDate: "2031-02-02", alert: "day" }); // all-day: 9 AM PST = 17:00Z
+  const a2 = await mk(A, { dueDate: "2031-02-02", dueTime: "", alert: "day" }); // all-day: 9 AM PST = 17:00Z
   const done = await mk(A, { dueDate: "2031-02-03" });
   await S(A, (s) => setTaskDone(s, done, true));
   const c1 = await mk(C, { dueDate: "2031-02-04" }); // C opted out below
