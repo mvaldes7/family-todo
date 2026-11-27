@@ -3,6 +3,7 @@ import { CUSTOM_UNITS, REPEAT_OPTIONS } from "@/lib/recurrence";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import type React from "react";
 import { COLOR_CHOICES, colorName } from "@/lib/task-color";
+import { ownerVars } from "@/lib/accent";
 import { initial } from "@/lib/format";
 import { blankError, nearLimit } from "@/lib/form-checks";
 import { reportSave } from "@/lib/save-toast";
@@ -30,7 +31,7 @@ export function syncSelects(form: HTMLFormElement | null, values: Record<string,
 
 const swatch = (c: string | null) => (c ? { background: c } : undefined);
 
-export function TaskDetail({ task, lists, members, from }: { task: DetailTask; lists: Opt[]; members: Opt[]; from: string }) {
+export function TaskDetail({ task, lists, members, from, back }: { task: DetailTask; lists: Opt[]; members: Opt[]; from: string; back: React.ReactNode }) {
   const [save, saveAction, saving] = useActionState<SaveTaskState, FormData>(saveTaskAction, {});
   const [done, doneAction, toggling] = useActionState<SaveTaskState, FormData>(completeTaskAction, {});
   const [renamed, renameAction] = useActionState<SaveTaskState, FormData>(renameTaskAction, {});
@@ -82,13 +83,22 @@ export function TaskDetail({ task, lists, members, from }: { task: DetailTask; l
   const error = blank ?? save.error ?? renamed.error ?? done.error ?? del.error;
   return (
     <>
-      <form id="task-form" ref={formRef} action={saveAction} className={shown ? "detail own" : "detail own own-b"} style={shown ? ({ "--c": shown } as React.CSSProperties) : undefined} noValidate
+      {/* Sheet-style header, like the add sheet: back on the left, Save on the right. Sticky, and padded by the
+          top safe-area inset itself, so nothing slides under the iPhone clock and battery. */}
+      <header className="task-hd">
+        {back}
+        <b className="task-hd-t">Edit task</b>
+        <span className="task-hd-act">
+          <button type="submit" form="task-form" className="add-pill" disabled={busy}>{saving ? "Saving…" : "Save"}</button>
+        </span>
+      </header>
+      <form id="task-form" ref={formRef} action={saveAction} className={shown ? "detail own" : "detail own own-b"} style={ownerVars(shown) as React.CSSProperties | undefined} noValidate
         onSubmit={(e) => { const t = e.currentTarget.elements.namedItem("title") as HTMLTextAreaElement; const m = blankError(t.value, "Title"); setBlank(m); if (m) { e.preventDefault(); t.focus(); } }}>
         <input type="hidden" name="id" value={task.id} />
         <input type="hidden" name="from" value={from} />
         <div className="detail-title">
           <span className={task.done ? "ck done" : shown ? "ck" : "ck both"} style={!task.done && shown ? { borderColor: shown } : undefined} aria-hidden />
-          <textarea name="title" defaultValue={task.title} aria-label="Title" required maxLength={200} rows={2} className={task.done ? "strike" : undefined}
+          <textarea name="title" defaultValue={task.title} aria-label="Title" required maxLength={200} rows={2} className={task.done ? "title-field strike" : "title-field"} autoComplete="off"
             aria-invalid={!!blank} onInput={(e) => { setLen(e.currentTarget.value.length); setBlank(null); }}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); commitTitle(e.currentTarget); }
@@ -173,10 +183,8 @@ export function TaskDetail({ task, lists, members, from }: { task: DetailTask; l
         <section className="card">
           <textarea name="notes" defaultValue={task.notes} aria-label="Notes" placeholder="Add notes" maxLength={2000} rows={3} className="notes" />
         </section>
-        <div className="detail-actions">
-          <button type="submit" className="btn primary" disabled={busy}>{saving ? "Saving…" : "Save"}</button>
-          {save.ok && !saving ? <span className="ok" role="status">Saved</span> : null}
-        </div>
+        {/* Save lives in the header now; this keeps the polite "Saved" status next to the fields. */}
+        <div className="detail-status">{save.ok && !saving ? <span className="ok" role="status">Saved</span> : null}</div>
       </form>
       {error ? <p className="err detail-err" role="alert">{error}</p> : null}
       <form action={doneAction} className="detail-actions">

@@ -6,6 +6,7 @@ import { blankError, canAddItem, nearLimit } from "@/lib/form-checks";
 import { addTaskAction, type AddTaskState } from "./tasks/actions";
 import { AlertPicker } from "./alert-picker";
 import { DueClearButton } from "./due-clear";
+import { ownerVars } from "@/lib/accent";
 
 type Opt = { id: string; label: string; color?: string };
 
@@ -49,15 +50,16 @@ export function AddTask({ lists, members, me, defaultListId }: { lists: Opt[]; m
     <>
       <button type="button" className="fab" aria-label="Add task" onClick={() => dlg.current?.showModal()}>+</button>
       <dialog ref={dlg} className="sheet" aria-label="New task" onClick={(e) => e.target === dlg.current && dlg.current?.close()}>
-        <form ref={formRef} action={action} className={whoColor ? "stack own" : "stack own own-b"} style={whoColor ? ({ "--c": whoColor } as React.CSSProperties) : undefined} noValidate onReset={() => { setRepeat("none"); setDueDate(""); setDueTime(""); setWho(me); setItems([]); setItem(""); setBlank(null); setLen(0); setHasText(false); }}
+        <form ref={formRef} action={action} className={whoColor ? "stack own" : "stack own own-b"} style={ownerVars(whoColor) as React.CSSProperties | undefined} noValidate onReset={() => { setRepeat("none"); setDueDate(""); setDueTime(""); setWho(me); setItems([]); setItem(""); setBlank(null); setLen(0); setHasText(false); }}
           onSubmit={(e) => { const t = e.currentTarget.elements.namedItem("title") as HTMLInputElement; const m = blankError(t.value, "Title"); setBlank(m); if (m) { e.preventDefault(); t.focus(); } }}>
           <div className="sheet-hd">
             <button type="button" className="link" onClick={() => dlg.current?.close()}>Cancel</button>
             <b>New task</b>
-            <button type="submit" className="add-pill" disabled={pending || !hasText}>{pending ? "Adding…" : "Add"}</button>
+            {/* Stays focusable while empty (aria-disabled), so a tap shows the inline "Title" message instead of doing nothing. */}
+            <button type="submit" className="add-pill" disabled={pending} aria-disabled={!hasText || undefined}>{pending ? "Adding…" : "Add"}</button>
           </div>
           <div className="sheet-body" onFocus={keepInView}>
-          <input name="title" placeholder="What needs doing?" aria-label="Title" required maxLength={200} autoComplete="off" className="title-in"
+          <input name="title" placeholder="What needs doing?" aria-label="Title" required maxLength={200} autoComplete="off" className="title-field"
             aria-invalid={!!blank} onInput={(e) => { setLen(e.currentTarget.value.length); setHasText(e.currentTarget.value.trim() !== ""); setBlank(null); }} />
           {nearLimit(len, 200) ? <p className="count" aria-live="polite">{nearLimit(len, 200)}</p> : null}
           {blank ? <p className="err" role="alert">{blank}</p> : null}

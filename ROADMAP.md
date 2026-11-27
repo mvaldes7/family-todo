@@ -65,6 +65,12 @@ with Mike's approval.
 
 - List pages show older completed tasks in a collapsible Done section (this PR).
 
+- Task title field and task detail header (Nov 27, 2026). The title on the add sheet and task detail is a soft
+  rounded field tinted in the task owner's color, with a 2px focus ring; the add sheet's Add stays neutral until a
+  title is typed. Task detail now uses the add sheet's header layout (back, "Edit task", Save) in a sticky bar that
+  owns the top safe-area inset, so nothing sits under the iPhone clock and battery. The header avatar is hidden on
+  task detail, and Save moved from the bottom of the page to the header.
+
 ## Planned / backlog
 
 - Pre-existing `pnpm audit` findings in esbuild and minimatch, left out of scope in #47.
