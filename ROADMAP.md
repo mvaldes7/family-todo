@@ -58,6 +58,11 @@ with Mike's approval.
 
 ## In progress
 
+- Gated task alerts (Nov 27, 2026). The every-5-minute Worker cron kept Neon awake around the clock and used up the
+  100 CU-hour free quota on Nov 27; the cron was removed that morning, pausing per-task alerts (daily summary
+  unchanged). The fix: the app pushes each family's next alert times to a free SQLite-backed Durable Object, whose
+  alarm wakes the app only when an alert is due. No DB migration. Needs Mike's approval to deploy (see the PR).
+
 - List pages show older completed tasks in a collapsible Done section (this PR).
 
 ## Planned / backlog

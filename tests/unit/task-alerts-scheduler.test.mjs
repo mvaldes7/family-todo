@@ -7,6 +7,7 @@ import { runTaskAlerts } from "../../src/lib/server/task-alerts-core.ts";
 const env = { TASK_ALERTS_URL: "https://family-todo-sable.vercel.app/api/cron/task-alerts", CRON_SECRET: "unit-test-only" };
 const ok = { status: "ok", claimed: 1, sent: 1, noDevice: 0, failed: 0, expired: 0 };
 const now = Date.parse("2026-11-11T00:00:00Z");
+const due = { families: [{ familyId: "0b6f4c1e-1111-4222-8333-944455556666", userId: "user_1" }], scheduledTime: now };
 
 function caller(fetcher) {
   const lines = [], waits = [];
@@ -19,28 +20,32 @@ test("Worker matches POST/bearer call, timestamps and allowlisted counts only", 
     assert.equal(init.method, "POST"); assert.equal(init.redirect, "manual");
     assert.equal(init.headers.Authorization, `Bearer ${env.CRON_SECRET}`);
     assert.ok(init.signal instanceof AbortSignal);
+    assert.deepEqual(JSON.parse(init.body), { families: due.families });
     return Response.json({ ...ok, debug: env.CRON_SECRET, endpoint: "private" });
   });
-  assert.deepEqual(await callTaskAlerts(env, now, c.deps), ok);
-  assert.deepEqual(c.lines, [{ event: "task-alerts-cron", scheduledTime: now, attempt: 1, httpStatus: 200, result: ok }]);
+  assert.deepEqual((await callTaskAlerts(env, due, c.deps)).counts, ok);
+  assert.deepEqual(c.lines, [{ event: "task-alerts-cron", scheduledTime: now, attempt: 1, families: 1, httpStatus: 200, result: ok }]);
   assert.doesNotMatch(JSON.stringify(c.lines), /unit-test-only|private/);
-  assert.equal((await worker.fetch()).status, 404);
+  assert.equal((await worker.fetch(new Request("https://gate.test/"), env)).status, 404);
 });
 
 test("Worker retries transient HTTP failures twice with 5s delays", async () => {
   let n = 0;
   const c = caller(async () => ++n < 3 ? new Response("secret server error", { status: 503 }) : Response.json(ok));
-  await callTaskAlerts(env, now, c.deps);
+  await callTaskAlerts(env, due, c.deps);
   assert.equal(n, 3); assert.deepEqual(c.waits, [5000, 5000]);
   assert.deepEqual(c.lines.map((l) => l.httpStatus), [503, 503, 200]);
   assert.doesNotMatch(JSON.stringify(c.lines), /secret server error/);
 });
 
-test("Worker fails disabled, unauthorized, redirects and malformed/oversized responses without leaking body", async () => {
-  for (const response of [Response.json({ status: "disabled" }), new Response("secret", { status: 401 }),
-    new Response(null, { status: 302 }), new Response("invalid-secret-json"), new Response("secret".repeat(1000)), Response.json(null)]) {
+test("Worker treats disabled as terminal (no retry) and fails unauthorized, redirects, malformed/oversized without leaking body", async () => {
+  const d = caller(async () => Response.json({ status: "disabled" }));
+  assert.equal((await callTaskAlerts(env, due, d.deps)).counts.status, "disabled");
+  assert.deepEqual(d.waits, []);
+  for (const response of [new Response("secret", { status: 401 }),
+    new Response(null, { status: 302 }), new Response("invalid-secret-json"), new Response("secret".repeat(20_000)), Response.json(null)]) {
     const c = caller(async () => response);
-    await assert.rejects(callTaskAlerts(env, now, c.deps), /did not return 200\/ok/);
+    await assert.rejects(callTaskAlerts(env, due, c.deps), /did not return 200\/ok/);
     assert.equal(c.lines.length, 1); assert.deepEqual(c.waits, []);
     assert.doesNotMatch(JSON.stringify(c.lines), /secret/);
   }
@@ -49,10 +54,10 @@ test("Worker fails disabled, unauthorized, redirects and malformed/oversized res
 test("Worker fails safely on missing config and network errors", async () => {
   let calls = 0;
   const c = caller(async () => { calls++; throw new Error(`network ${env.CRON_SECRET}`); });
-  await assert.rejects(callTaskAlerts({ ...env, CRON_SECRET: "" }, now, c.deps), /configuration/);
-  await assert.rejects(callTaskAlerts({ ...env, TASK_ALERTS_URL: "https://evil.test" }, now, c.deps), /configuration/);
+  await assert.rejects(callTaskAlerts({ ...env, CRON_SECRET: "" }, due, c.deps), /configuration/);
+  await assert.rejects(callTaskAlerts({ ...env, TASK_ALERTS_URL: "https://evil.test" }, due, c.deps), /configuration/);
   assert.equal(calls, 0);
-  await assert.rejects(callTaskAlerts(env, now, c.deps), /network failure/);
+  await assert.rejects(callTaskAlerts(env, due, c.deps), /network failure/);
   assert.equal(calls, 3); assert.doesNotMatch(JSON.stringify(c.lines), /unit-test-only/);
 });
 
@@ -85,7 +90,7 @@ test("send loop reports aggregate expired 404/410 separately from other failures
     sendOne: async (target) => { const code = Number(target.endpoint.split("/").pop()); if (code !== 200) throw { statusCode: code }; },
     log: (line) => lines.push(line) };
   const result = await runTaskAlerts(new Date(now), deps);
-  assert.deepEqual(result, { status: "ok", claimed: 1, sent: 1, noDevice: 0, failed: 1, expired: 2 });
+  assert.deepEqual(result, { status: "ok", claimed: 1, sent: 1, noDevice: 0, failed: 1, expired: 2, claimedThrough: new Date(now).toISOString(), schedules: [] });
   assert.deepEqual(removed, ["https://push.test/404", "https://push.test/410"]);
   assert.doesNotMatch(JSON.stringify(lines), /private|push.test/);
   assert.deepEqual(await runTaskAlerts(new Date(now), { ...deps, sendEnabled: false }), { ...ok, status: "disabled", claimed: 0, sent: 0 });

@@ -6,6 +6,8 @@ import { claimTaskAlerts } from "../data/task-alerts.ts";
 import { payloadFor } from "../push/payload.ts";
 import type { RunAs, SendFn, Vapid } from "../push/send.ts";
 import { CLAIM_WINDOW_MINUTES, declarativePayload, taskAlertPayload } from "../task-alerts.ts";
+import type { GateFamily, GateSchedule } from "../alert-gate.ts";
+import { familySchedule } from "./alert-gate-core.ts";
 
 export type AlertDeps = {
   vapid: Vapid | null; sendEnabled: boolean; origin: string | null;
@@ -13,9 +15,18 @@ export type AlertDeps = {
   runAs: RunAs; sendOne: SendFn; log?: (m: string) => void;
 };
 
-export type AlertResult = { status: "disabled" | "ok"; claimed: number; sent: number; noDevice: number; failed: number; expired: number };
+export type AlertResult = {
+  status: "disabled" | "ok"; claimed: number; sent: number; noDevice: number; failed: number; expired: number;
+  /** Gate fields (ok runs only): the claim covered everything at or before this instant; fresh family schedules. */
+  claimedThrough?: string; schedules?: GateSchedule[];
+};
 
-export async function runTaskAlerts(now: Date, deps: AlertDeps): Promise<AlertResult> {
+/**
+ * `woken` = families the Cloudflare alert gate woke the app for. After the claim (which still covers every family
+ * and dedupes atomically), each woken or claimed family's next fire times are recomputed under RLS as a member and
+ * returned, so the gate can set its next alarm without polling.
+ */
+export async function runTaskAlerts(now: Date, deps: AlertDeps, woken: GateFamily[] = []): Promise<AlertResult> {
   const { vapid, sendEnabled, origin, runAsSystem, runAs, sendOne, log = () => {} } = deps;
   const res: AlertResult = { status: "ok", claimed: 0, sent: 0, noDevice: 0, failed: 0, expired: 0 };
   // Flag off or push not configured: don't claim, so nothing is marked sent while sending is off.
@@ -43,5 +54,18 @@ export async function runTaskAlerts(now: Date, deps: AlertDeps): Promise<AlertRe
       res.failed++; log(`task-alerts: alert failed (${e instanceof Error ? e.name : "error"})`);
     }
   }
-  return res;
+  // Recompute schedules: claimed families first (the claim's recipient is a member), then the woken ones.
+  const families = new Map<string, GateFamily>();
+  for (const c of claims) if (!families.has(c.familyId)) families.set(c.familyId, { familyId: c.familyId, userId: c.userId });
+  for (const f of woken) if (!families.has(f.familyId)) families.set(f.familyId, f);
+  const schedules: GateSchedule[] = [];
+  for (const ids of families.values()) {
+    try {
+      const s = await runAs(ids.userId, (tx) => familySchedule(tx, ids, now, now));
+      if (s) schedules.push(s);
+    } catch (e) {
+      log(`task-alerts: schedule failed (${e instanceof Error ? e.name : "error"})`);
+    }
+  }
+  return { ...res, claimedThrough: now.toISOString(), schedules };
 }
