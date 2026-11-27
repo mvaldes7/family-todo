@@ -60,12 +60,13 @@ with Mike's approval.
 
 - List pages show older completed tasks in a collapsible Done section ([#52](https://github.com/mvaldes7/family-todo/pull/52), Nov 18).
 - Scrolled titles stay out from under the iOS status bar ([#53](https://github.com/mvaldes7/family-todo/pull/53), Nov 21).
-- Gated task alerts, app side ([#54](https://github.com/mvaldes7/family-todo/pull/54), merged Nov 27, 11:28 AM PST). The every-5-minute
-  Worker cron kept Neon awake around the clock and used up the 100 CU-hour free quota on Nov 27; the cron was removed
-  that morning, pausing per-task alerts (daily summary unchanged). With #54 the app pushes each family's next alert
-  times to a free SQLite-backed Durable Object whose alarm wakes the app only when an alert is due. No DB migration.
-  Merging deployed only the app, where gate sync stays off until `TASK_ALERT_GATE_URL` is set; the remaining prod
-  steps are under Planned.
+- Gated task alerts ([#54](https://github.com/mvaldes7/family-todo/pull/54), merged Nov 27, 11:28 AM PST; fully deployed Nov 27). The
+  every-5-minute Worker cron kept Neon awake around the clock and used up the 100 CU-hour free quota on Nov 27; the
+  cron was removed that morning, pausing per-task alerts (daily summary unchanged). With #54 the app pushes each
+  family's next alert times to a free SQLite-backed Durable Object whose alarm wakes the app only when an alert is
+  due. No DB migration. Deployed with Mike's OK: the `family-todo-task-alerts` Worker (version `0674921d`, with the
+  `AlertGate` Durable Object and no cron triggers) at 11:30 AM PST, `TASK_ALERT_GATE_URL` set in Vercel Production,
+  and the app redeployed (Ready about 11:31 AM PST). Remaining follow-up is under Planned.
 - Task title field and task detail header ([#55](https://github.com/mvaldes7/family-todo/pull/55), Nov 27). The title on the add sheet and
   task detail is a soft rounded field tinted in the task owner's color; the add sheet's Add stays neutral until a title
   is typed. Task detail uses the add sheet's header layout in a sticky bar that owns the top safe-area inset; the
@@ -148,10 +149,8 @@ Chromium has no iOS safe-area insets or on-screen keyboard, so these can only be
 
 ## Planned / backlog
 
-- Task alerts, remaining prod steps for #54 (each needs Mike's OK): deploy the `family-todo-task-alerts` Worker, which
-  creates the free `AlertGate` Durable Object; add the `TASK_ALERT_GATE_URL` Vercel env var (not a secret); then
-  redeploy the app once. Per-task alerts stay paused until these steps are done; Neon's free quota resets around
-  Dec 1 (UTC), after which alerts can resume. The daily summary is unaffected.
+- Task alerts follow-up for #54: alerts resume once the Neon compute quota resets (about Nov 30, 4 PM PST / Dec 1 UTC).
+  After the app syncs, do a read-only check that the Worker's `/v1/schedule` calls get 200 (not 401).
 - Re-invite Emma: her invites expired on Nov 2.
 - Optional cleanup (needs Mike's OK): remove the stray `miggyman7` user and the "Our Family" family.
 
