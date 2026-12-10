@@ -74,6 +74,8 @@ with Mike's approval.
 
 ## In progress
 
+- **Agent rules: roadmap and deploy log after a work item ships** (in review, this PR): adds the "After a work item ships: roadmap and deploy log" checklist to `AGENTS.md` and a pointer in `CLAUDE.md`, so agents keep `ROADMAP.md` statuses current and log each merge-to-main production release here. Mike: "yes" (to adding the same rules to the other app repos; relayed by Product Lead). Docs only.
+
 - UI audit PR 1, "Forms and keyboard" ([#56](https://github.com/mvaldes7/family-todo/pull/56), open, not merged). Task detail autosaves every
   field (full autosave chosen for H5; the header Save button became a save status with Retry), Enter in a list rename
   saves instead of deleting, 16px inputs so iOS doesn't zoom, and the add sheet follows the iOS keyboard. Details in
