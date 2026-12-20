@@ -72,6 +72,10 @@ with Mike's approval.
   is typed. Task detail uses the add sheet's header layout in a sticky bar that owns the top safe-area inset; the
   header avatar is hidden there.
 
+### Agent workflow (Dec 19, 2026)
+
+- **Single-PR roadmap and deploy-log workflow** (Done, this PR): updates the "After a work item ships: roadmap and deploy log" checklist in `AGENTS.md`. Completed items are marked Done directly in the feature PR's `ROADMAP.md`, instead of "in review" followed by a second PR, so merging syncs Plane to Done. Release-log entries are folded into the next regular PR instead of a standalone docs-only PR after every release, and no second follow-up PR is opened just to flip statuses or log a release. Mike: "just go ahead and create a PR to update all the projects now" (Dec 19, 2026, relayed by Product Lead). Docs only.
+
 ## In progress
 
 - **Agent rules: roadmap and deploy log after a work item ships** (in review, this PR): adds the "After a work item ships: roadmap and deploy log" checklist to `AGENTS.md` and a pointer in `CLAUDE.md`, so agents keep `ROADMAP.md` statuses current and log each merge-to-main production release here. Mike: "yes" (to adding the same rules to the other app repos; relayed by Product Lead). Docs only.
