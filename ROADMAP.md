@@ -80,14 +80,16 @@ with Mike's approval.
 
 - **Add DESIGN.md for the current visual system** (Done, this PR): documents the colors, typography, layout, components, motion and accessibility from the existing code, moves the design rules from `instructions.md` into `DESIGN.md`, and points `AGENTS.md`, `CLAUDE.md` and `instructions.md` to it. The Refero Styles reference is not chosen yet; that is Mike's decision. Docs only.
 
-## In progress
+### Earlier UI audit and agent rules (Nov 27 - Dec 10, 2026)
 
-- **Agent rules: roadmap and deploy log after a work item ships** (in review, this PR): adds the "After a work item ships: roadmap and deploy log" checklist to `AGENTS.md` and a pointer in `CLAUDE.md`, so agents keep `ROADMAP.md` statuses current and log each merge-to-main production release here. Mike: "yes" (to adding the same rules to the other app repos; relayed by Product Lead). Docs only.
-
-- UI audit PR 1, "Forms and keyboard" ([#56](https://github.com/mvaldes7/family-todo/pull/56), open, not merged). Task detail autosaves every
+- UI audit PR 1, "Forms and keyboard" ([#56](https://github.com/mvaldes7/family-todo/pull/56), merged Nov 27, 2026). Task detail autosaves every
   field (full autosave chosen for H5; the header Save button became a save status with Retry), Enter in a list rename
   saves instead of deleting, 16px inputs so iOS doesn't zoom, and the add sheet follows the iOS keyboard. Details in
   the UI audit plan below.
+
+- **Agent rules: roadmap and deploy log after a work item ships** (Done, [#57](https://github.com/mvaldes7/family-todo/pull/57), merged Dec 10, 2026): adds the "After a work item ships: roadmap and deploy log" checklist to `AGENTS.md` and a pointer in `CLAUDE.md`, so agents keep `ROADMAP.md` statuses current and log each merge-to-main production release here. Mike: "yes" (to adding the same rules to the other app repos; relayed by Product Lead). Docs only.
+
+## In progress
 
 ## UI audit plan (Nov 27, 2026)
 
@@ -96,7 +98,7 @@ A full UI audit of the app against the web-interface-guidelines and make-interfa
 Measured in Chrome at 390x844, 360x740, 844x390 and 1280x800 against a local fake-data copy; live prod was checked on
 the public sign-in page only.
 
-### PR 1: Forms and keyboard: in progress ([#56](https://github.com/mvaldes7/family-todo/pull/56))
+### PR 1: Forms and keyboard: Done, merged Nov 27, 2026 ([#56](https://github.com/mvaldes7/family-todo/pull/56))
 
 Full autosave was chosen for H5 (instead of a discard prompt).
 Architect approved it (REV-058); its four follow-ups are folded in: the swipe-back save keeps the last snapshot,
@@ -173,6 +175,18 @@ Chromium has no iOS safe-area insets or on-screen keyboard, so these can only be
 - The daily summary times are tuned for Pacific time; family members in other time zones would need more cron times (noted in #41).
 - A view where each spouse can see the other's done and to-do tasks was in the original feature list. The matrix person toggle and My Tasks filters cover part of it **(status unclear)**.
 - Confirm the #45 delivery diagnostics, including the expired-subscription count, are live in production **(status unclear)**.
+
+### Design fixes from DESIGN.md (Dec 30, 2026)
+
+- **Define consistent type, spacing and radius scales** (Planned). `src/app/globals.css` has no type, spacing or radius scale. Font sizes are set per component, including half pixels such as 12.5px and 15.5px; gaps include 3, 4, 6, 8, 10, 12 and 14px; radii include 9, 10, 11, 12, 14, 16, 18, 20 and 22px. Define shared scales and move these rules onto them. See `DESIGN.md`. Mike: "curb watch should remain light only. Add all other feedback as roadmap fixes" (Dec 30, 2026, relayed by Product Lead).
+
+- **Replace hard-coded colors with color tokens** (Planned). Move repeated literal colors in `src/app/globals.css` to tokens: white `#fff` for cards and fields, dividers `#f0eff5`, field borders `#e2e0ec`, errors `#e5484d`, and secondary text colors `#77748a`, `#5f5c72` and `#9a97ab` alongside `--muted`. The `theme` object in `src/lib/theme.ts` also repeats palette colors, and some of its quadrant colors differ from the CSS. Keep personal accent colors. See `DESIGN.md`. Mike: "curb watch should remain light only. Add all other feedback as roadmap fixes" (Dec 30, 2026, relayed by Product Lead).
+
+- **Increase controls under 44px to at least 44px** (Planned). In `src/app/globals.css`: color swatches `.swatch` are 36 by 36px; `.btn.sm` is 42px tall; the search field `.search-in` has a minimum height of 40px; `.icon` buttons (checklist and comment actions, emoji picker close) have minimums of 32 by 40px; the matrix person chip `.who` has a minimum height of 32px; and the task checkbox `.ck` is 22 by 22px, with an extended hit area of 38 by 38px calculated from its 2px border and the pseudo-element at `inset: -10px`. Set each hit area to at least 44px in both dimensions. This overlaps the planned UI audit items H1 and M3 above; do them together. See `DESIGN.md`. Mike: "curb watch should remain light only. Add all other feedback as roadmap fixes" (Dec 30, 2026, relayed by Product Lead).
+
+- **Replace the Important star emoji with an SVG** (Planned). `src/app/task-row.tsx` renders the star character U+2B50 as the Important marker, which goes against the no-emoji rule for new Family To-Do UI. Replace it with an inline SVG and keep the accessible label 'Important'. This is the same change as the planned UI audit item M5 above. See `DESIGN.md`. Mike: "curb watch should remain light only. Add all other feedback as roadmap fixes" (Dec 30, 2026, relayed by Product Lead).
+
+- **Apply reduced motion to all transitions** (Planned). Reduced-motion rules in `src/app/globals.css` cover only `.toast`, `.title-field` and `.add-pill`. They do not disable the background transition on `.switch`, the transform transition on its thumb `.switch::after`, or the transform transition on the Done section chevron `.list-done-toggle::after`. Disable these under `prefers-reduced-motion: reduce`, preferably with a global rule. See `DESIGN.md`. Mike: "curb watch should remain light only. Add all other feedback as roadmap fixes" (Dec 30, 2026, relayed by Product Lead).
 
 ## Decided against
 
