@@ -189,3 +189,10 @@ Existing references already noted in this repo:
 
 - The original mockups, referred to as `/mockups/family-todo` in `src/lib/theme.ts`; that path isn't in this repository. `src/app/globals.css` also mentions mockup 02 (My Tasks) and mockup 04 (task detail).
 - UI Direction A, recorded in [ROADMAP.md](ROADMAP.md): owner-color accent bars ([#30](https://github.com/mvaldes7/family-todo/pull/30), [#31](https://github.com/mvaldes7/family-todo/pull/31)) and the thin progress ring around the header avatar ([#32](https://github.com/mvaldes7/family-todo/pull/32)).
+
+## External references
+
+Refero Styles suggestions from Researcher, relayed by Product Lead, Dec 30, 2026. These are candidates waiting for Mike's pick. Use them only as visual references; don't copy tokens, values or other details from them.
+
+- Things: https://styles.refero.design/style/ec0f5bca-8367-49e7-b8aa-73b3fa09a4a0 (strong fit)
+- Apple: https://styles.refero.design/style/aecac5da-f397-4ddf-b71f-de1efc434cb8 (runner-up)
