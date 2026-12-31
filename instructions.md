@@ -3,13 +3,15 @@
 This file is the source of truth for anyone working in this repo, human or AI: builders, reviewers and any tool
 that reads or changes the code. `AGENTS.md` and `CLAUDE.md` only point here.
 
-Related docs: `ROADMAP.md` (what shipped and what is planned), `README.md`, `workers/task-alerts/README.md`
+Related docs: `DESIGN.md` (visual system and design rules), `ROADMAP.md` (what shipped and what is planned), `README.md`, `workers/task-alerts/README.md`
 (the alert scheduler Worker).
 
 Precedence: if this file, another doc, the code, or the applied database disagree, the code and the files in
 `drizzle/` with `drizzle/meta/_journal.json` win. drizzle-kit's default journal is `drizzle.__drizzle_migrations`;
 whether that table exists in production has not been verified **(unclear)**. Fix the doc in the same PR as you
 notice it, and say so in the PR description. Anything marked **(unclear)** below has not been verified.
+
+Before any UI work, read DESIGN.md and apply the web-interface-guidelines and make-interfaces-feel-better skills; note both in the PR body.
 
 ## 1. What it is
 
@@ -122,10 +124,7 @@ These are Mike's decisions; change them only on his say-so.
 
 ## 6. Design rules
 
-- Phone first: touch targets at least 44px, layouts that work down to 360px wide, safe-area aware when installed.
-- No emoji in UI chrome. List emoji chosen by users are content and stay.
-- Sheets must fit short windows; long titles must wrap or clip cleanly.
-- Use the existing CSS variables in `src/app/globals.css` (including `--accent`) instead of new colors.
+See [DESIGN.md](DESIGN.md#design-rules) for the design rules and visual system.
 
 ## 7. Security and privacy
 
@@ -167,7 +166,7 @@ These are Mike's decisions; change them only on his say-so.
 - [ ] New tables, columns and functions follow section 7, with RLS and grant tests in `tests/db/`.
 - [ ] No applied migration edited; migrations are in their own PR; any migration, flag or env step is listed with
       its approval status.
-- [ ] UI works at 360px with 44px targets; no emoji in UI chrome.
+- [ ] UI follows the design rules in [DESIGN.md](DESIGN.md#design-rules).
 - [ ] Notification changes respect lock-screen privacy; new notification paths are behind a flag that ships off.
 - [ ] No secrets, env values or family data in code, docs, logs or the PR.
 - [ ] Docs updated where behavior or setup changed.
