@@ -78,7 +78,7 @@ with Mike's approval.
 
 ### Documentation (Dec 30, 2026)
 
-- **Add DESIGN.md for the current visual system** (Done, this PR): documents the colors, typography, layout, components, motion and accessibility from the existing code, moves the design rules from `instructions.md` into `DESIGN.md`, and points `AGENTS.md`, `CLAUDE.md` and `instructions.md` to it. The Refero Styles reference is not chosen yet; that is Mike's decision. Docs only.
+- **Add DESIGN.md for the current visual system** (Done, this PR): documents the colors, typography, layout, components, motion and accessibility from the existing code, moves the design rules from `instructions.md` into `DESIGN.md`, and points `AGENTS.md`, `CLAUDE.md` and `instructions.md` to it. Visual reference recorded in `DESIGN.md`: Things (Dec 30, 2026). Docs only.
 
 ### Earlier UI audit and agent rules (Nov 27 - Dec 10, 2026)
 
