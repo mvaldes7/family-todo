@@ -91,7 +91,7 @@ with Mike's approval.
 
 ### Task management
 
-- **Swipe-to-delete task rows** (Done, this PR): swiping a task row left reveals a Delete button; the task is removed only after the user activates it.
+- **Swipe-to-delete task rows** (Done, [#62](https://github.com/mvaldes7/family-todo/pull/62)): swiping a task row left reveals a Delete button; the task is removed only after the user activates it.
 
 ## In progress
 
