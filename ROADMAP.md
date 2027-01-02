@@ -175,6 +175,7 @@ Chromium has no iOS safe-area insets or on-screen keyboard, so these can only be
 - The daily summary times are tuned for Pacific time; family members in other time zones would need more cron times (noted in #41).
 - A view where each spouse can see the other's done and to-do tasks was in the original feature list. The matrix person toggle and My Tasks filters cover part of it **(status unclear)**.
 - Confirm the #45 delivery diagnostics, including the expired-subscription count, are live in production **(status unclear)**.
+- **Swipe-to-delete task rows** (Planned). Swiping a task row left reveals a Delete button; the task is removed only after the user taps Delete.
 
 ### Design fixes from DESIGN.md (Dec 30, 2026)
 
