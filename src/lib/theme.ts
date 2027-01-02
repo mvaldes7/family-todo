@@ -7,7 +7,7 @@ export const theme = {
   done: "#34c27a",
   mike: "#3b7bf6",
   emma: "#ec4f9a",
-  quadrant: { doNow: "#e5484d", schedule: "#f5a524", delegate: "#3b82f6", later: "#22a565" },
+  quadrant: { doNow: "#e5484d", schedule: "#3b7bf6", delegate: "#f5a524", later: "#b8b6c6" },
 } as const;
 
 export type Tab = { href: string; label: string; icon: string };
