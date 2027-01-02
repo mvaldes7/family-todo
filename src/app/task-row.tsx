@@ -37,7 +37,11 @@ export function TaskRow({ id, title, meta, overdue, done, ring, important }: Tas
         <div className={optimisticDone ? "strike" : undefined}>{title}</div>
         {meta ? <div className={optimisticDone ? "meta strike" : overdue ? "meta due" : "meta"}>{meta}</div> : null}
       </Link>
-      {important && !optimisticDone ? <span className="r imp" role="img" aria-label="Important">⭐</span> : null}
+      {important && !optimisticDone ? (
+        <svg className="r imp" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-label="Important" role="img">
+          <path d="m12 2.25 2.91 5.89 6.5.95-4.7 4.58 1.11 6.47L12 17.08l-5.82 3.06 1.11-6.47-4.7-4.58 6.5-.95L12 2.25Z" />
+        </svg>
+      ) : null}
     </div>
   );
 }
