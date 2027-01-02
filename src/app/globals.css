@@ -539,3 +539,9 @@ html:has(.task-page) { scroll-padding-bottom: calc(var(--toast-nav) + var(--toas
   box-sizing: border-box; width: calc(100% - 32px); max-width: 100%;
   min-height: 44px; height: auto; margin: 0 16px 14px; padding: 0 16px;
 }
+
+/* Undo for row deletes: a row waiting out its undo window is hidden; the toast offers Undo. */
+.task-swipe[data-pending-delete] { display: none; }
+.undo-toast { display: flex; align-items: center; gap: 4px; padding: 0 4px 0 14px; pointer-events: auto; }
+.undo-toast-btn { min-height: 44px; min-width: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: #fff; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; touch-action: manipulation; }
+.undo-toast-btn:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }

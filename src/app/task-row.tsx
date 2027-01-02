@@ -4,8 +4,8 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import type React from "react";
 import { DELETE_FOCUS_KEY, SWIPE_OPEN_EVENT, focusAfterDelete, swipeDirection, type SwipePoint } from "@/lib/task-swipe";
-import { DELETE_REQUESTED_EVENT } from "./delete-focus";
-import { deleteTaskAction, toggleTaskAction } from "./tasks/actions";
+import { DELETE_REQUESTED_EVENT, type DeleteRequest } from "./delete-focus";
+import { toggleTaskAction } from "./tasks/actions";
 
 export type TaskRowProps = { id: string; title: string; meta: string; overdue: boolean; done: boolean; ring: string | null; important: boolean };
 
@@ -35,7 +35,6 @@ export function TaskRow({ id, title, meta, overdue, done, ring, important }: Tas
   const qs = useSearchParams().toString();
   const from = qs ? `${path}?${qs}` : path;
   const [, start] = useTransition();
-  const [deleting, startDelete] = useTransition();
   const touchStart = useRef<SwipePoint | null>(null);
   const suppressClick = useRef(false);
   const openRow = () => {
@@ -84,21 +83,11 @@ export function TaskRow({ id, title, meta, overdue, done, ring, important }: Tas
       }
     }
   };
+  // Starts the undo window instead of deleting right away (see delete-focus.tsx).
   const remove = (event: React.MouseEvent<HTMLButtonElement>) => {
     setDeleteError(null);
     rememberFocusAfterDelete(event.currentTarget.closest<HTMLElement>(".task-swipe"));
-    const form = new FormData();
-    form.set("id", id);
-    form.set("from", from);
-    window.dispatchEvent(new Event(DELETE_REQUESTED_EVENT));
-    startDelete(async () => {
-      const result = await deleteTaskAction({}, form);
-      if (result?.error) {
-        try { sessionStorage.removeItem(DELETE_FOCUS_KEY); } catch {}
-        setDeleteError(result.error);
-        openRow();
-      }
-    });
+    window.dispatchEvent(new CustomEvent<DeleteRequest>(DELETE_REQUESTED_EVENT, { detail: { id, from } }));
   };
   return (
     <>
@@ -147,11 +136,11 @@ export function TaskRow({ id, title, meta, overdue, done, ring, important }: Tas
             </svg>
           ) : null}
         </div>
-        <button type="button" className="task-swipe-action task-delete" aria-label={`Delete "${title}"`} disabled={deleting} onFocus={openRow} onClick={remove}>
-          {deleting ? "Deleting…" : "Delete"}
+        <button type="button" className="task-swipe-action task-delete" aria-label={`Delete "${title}"`} onFocus={openRow} onClick={remove}>
+          Delete
         </button>
         {/* Desktop pointer only (see CSS): appears on row hover or its own keyboard focus. */}
-        <button type="button" className="task-hover-delete" aria-label={`Delete "${title}"`} disabled={deleting} onClick={remove}>
+        <button type="button" className="task-hover-delete" aria-label={`Delete "${title}"`} onClick={remove}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
             <path d="M4 7h16" />
             <path d="M10 11v6" />

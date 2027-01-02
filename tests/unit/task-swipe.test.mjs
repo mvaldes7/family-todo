@@ -18,11 +18,10 @@ test("task rows expose Delete through swipe and call the existing delete action 
   assert.match(row, /onTouchStart=\{touchStartRow\}/);
   assert.match(row, /onTouchEnd=\{touchEndRow\}/);
   assert.match(row, /if \(direction === "left"\) openRow\(\);/);
-  assert.match(row, /form\.set\("id", id\)/);
-  assert.match(row, /form\.set\("from", from\)/);
-  assert.match(row, /deleteTaskAction\(\{\}, form\)/);
+  assert.match(row, /DELETE_REQUESTED_EVENT, \{ detail: \{ id, from \} \}/);
+  assert.match(read("app/delete-focus.tsx"), /commitDeleteAction\(p\.id\)/);
+  assert.match(read("app/tasks/actions.ts"), /export async function commitDeleteAction[\s\S]*?deleteTask\(s, id\)/);
   const deleteButton = row.slice(row.indexOf('className="task-swipe-action task-delete"'), row.indexOf("</button>"));
-  assert.match(deleteButton, /disabled=\{deleting\}/);
   assert.match(deleteButton, /onClick=\{remove\}/);
   assert.match(deleteButton, /aria-label=\{`Delete "\$\{title\}"`\}/);
   assert.match(row, /rowClass\(ring, optimisticDone\).*task-swipe-row/);

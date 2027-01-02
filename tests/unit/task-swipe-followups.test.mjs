@@ -21,10 +21,10 @@ test("L1: the row records the focus target before deleting, and the layout resto
   assert.match(src, /rememberFocusAfterDelete\(event\.currentTarget\.closest<HTMLElement>\("\.task-swipe"\)\)/);
   assert.match(src, /sessionStorage\.setItem\(DELETE_FOCUS_KEY/);
   assert.match(src, /data-task-id=\{id\}/);
-  assert.match(src, /window\.dispatchEvent\(new Event\(DELETE_REQUESTED_EVENT\)\)/);
+  assert.match(src, /window\.dispatchEvent\(new CustomEvent<DeleteRequest>\(DELETE_REQUESTED_EVENT/);
   const restore = read("app/delete-focus.tsx");
   assert.match(restore, /aria-live="polite"/);
-  assert.match(restore, /TASK_DELETED_MESSAGE/);
+  assert.match(restore, /UNDO_TOAST_TEXT/);
   assert.match(restore, /\.fab\[aria-label="Add task"\]/);
   assert.match(restore, /querySelector<HTMLElement>\("a\.tx"\)/);
   assert.match(read("lib/task-swipe.ts"), /TASK_DELETED_MESSAGE = "Task deleted"/);
@@ -64,7 +64,6 @@ test("desktop delete icon: pointer-only, 44px, named, SVG, same delete as the sw
   const hoverBtn = src.slice(at, src.indexOf("</button>", at));
   assert.match(hoverBtn, /aria-label=\{.Delete "\$\{title\}".\}/);
   assert.match(hoverBtn, /onClick=\{remove\}/);
-  assert.match(hoverBtn, /disabled=\{deleting\}/);
   assert.match(hoverBtn, /<svg /);
   assert.match(hoverBtn, /aria-hidden="true"/);
   const css = read("app/globals.css");
