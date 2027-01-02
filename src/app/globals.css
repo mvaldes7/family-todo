@@ -82,6 +82,14 @@ body { font-family: -apple-system, "Inter", "Segoe UI", Roboto, Helvetica, Arial
 .ck::before { content: ""; position: absolute; left: 11px; top: 11px; width: 22px; height: 22px; border: 2px solid #c9c6d8; border-radius: 50%; box-sizing: border-box; }
 .ck.done::before { background: var(--done); border-color: var(--done); }
 .ck.done::after { content: ""; position: absolute; left: 19px; top: 15px; width: 5px; height: 10px; border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+.task-swipe { position: relative; overflow: hidden; touch-action: pan-y; border-top: 1px solid var(--divider); }
+.task-swipe:first-child { border-top: 0; }
+.gh + .task-swipe { border-top-color: #f0eff5; }
+.task-swipe-row { position: relative; z-index: 1; width: 100%; border-top: 0; background: var(--surface); transition: transform .18s ease; }
+.task-swipe.is-open .task-swipe-row { transform: translateX(-76px); }
+.task-swipe-action { position: absolute; z-index: 0; top: 0; right: 0; bottom: 0; width: 76px; min-height: 44px; display: flex; align-items: center; justify-content: center; border: 0; background: #fdecec; color: var(--ink); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.task-swipe-action:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.task-swipe-error { padding: 6px 14px; background: var(--surface); color: var(--danger); font-size: 14px; }
 .strike { text-decoration: line-through; color: #a9a6b8; }
 .fab { position: fixed; right: max(22px, calc(50vw - 240px + 22px)); bottom: calc(96px + env(safe-area-inset-bottom)); width: 60px; height: 60px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-fg); font-size: 34px; line-height: 1; cursor: pointer; box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 40%, transparent); z-index: 5; }
 .sheet { margin: auto auto 0; width: 100%; max-width: 480px; border: 0; border-radius: 22px 22px 0 0; padding: 14px 20px calc(24px + env(safe-area-inset-bottom)); background: #fff; color: var(--ink); }
@@ -302,6 +310,7 @@ h2.sec { margin: 0; }
 .grp:has(.t) { padding-left: 0; overflow: hidden; }
 .grp:has(.t) .gh, .grp:has(.t) > .empty, .grp:has(.t) .peek > * { padding-left: 14px; }
 .grp:has(.t) .peek > .t { padding-left: 16px; }
+.grp:has(.t) .peek > .task-swipe { padding-left: 0; }
 .t.own { position: relative; padding-left: 16px; }
 .t.own::before { content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--c); }
 .t.isdone::before { opacity: .3; }

@@ -89,6 +89,10 @@ with Mike's approval.
 
 - **Agent rules: roadmap and deploy log after a work item ships** (Done, [#57](https://github.com/mvaldes7/family-todo/pull/57), merged Dec 10, 2026): adds the "After a work item ships: roadmap and deploy log" checklist to `AGENTS.md` and a pointer in `CLAUDE.md`, so agents keep `ROADMAP.md` statuses current and log each merge-to-main production release here. Mike: "yes" (to adding the same rules to the other app repos; relayed by Product Lead). Docs only.
 
+### Task management
+
+- **Swipe-to-delete task rows** (Done, this PR): swiping a task row left reveals a Delete button; the task is removed only after the user activates it.
+
 ## In progress
 
 ## UI audit plan (Nov 27, 2026)
@@ -175,8 +179,6 @@ Chromium has no iOS safe-area insets or on-screen keyboard, so these can only be
 - The daily summary times are tuned for Pacific time; family members in other time zones would need more cron times (noted in #41).
 - A view where each spouse can see the other's done and to-do tasks was in the original feature list. The matrix person toggle and My Tasks filters cover part of it **(status unclear)**.
 - Confirm the #45 delivery diagnostics, including the expired-subscription count, are live in production **(status unclear)**.
-- **Swipe-to-delete task rows** (Planned). Swiping a task row left reveals a Delete button; the task is removed only after the user taps Delete.
-
 ### Design fixes from DESIGN.md (Dec 30, 2026)
 
 - **Define consistent type, spacing and radius scales** (Planned). `src/app/globals.css` has no type, spacing or radius scale. Font sizes are set per component, including half pixels such as 12.5px and 15.5px; gaps include 3, 4, 6, 8, 10, 12 and 14px; radii include 9, 10, 11, 12, 14, 16, 18, 20 and 22px. Define shared scales and move these rules onto them. See `DESIGN.md`. Mike: "curb watch should remain light only. Add all other feedback as roadmap fixes" (Dec 30, 2026, relayed by Product Lead).
