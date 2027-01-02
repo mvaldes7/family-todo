@@ -17,7 +17,7 @@ test("task rows expose Delete through swipe and call the existing delete action 
   const css = read("app/globals.css");
   assert.match(row, /onTouchStart=\{touchStartRow\}/);
   assert.match(row, /onTouchEnd=\{touchEndRow\}/);
-  assert.match(row, /setSwipeOpen\(direction === "left"\)/);
+  assert.match(row, /if \(direction === "left"\) openRow\(\);/);
   assert.match(row, /form\.set\("id", id\)/);
   assert.match(row, /form\.set\("from", from\)/);
   assert.match(row, /deleteTaskAction\(\{\}, form\)/);
