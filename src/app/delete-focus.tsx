@@ -2,7 +2,9 @@
 import { useEffect, useRef, useState } from "react";
 import { DELETE_FOCUS_KEY, type DeleteFocusTarget } from "@/lib/task-swipe";
 import {
-  PENDING_DELETE_KEY, UNDO_TOAST_TEXT, newPendingDelete, parsePendingDelete, remainingMs, supersededPending, type PendingDelete,
+  COMMITTED_DELETES_KEY, COMMIT_DELETE_URL, PENDING_DELETE_KEY, UNDO_TOAST_TEXT, addCommitted, isMacPlatform, isUndoShortcut,
+  newPendingDelete, parseCommitted, parsePendingDelete, pendingIsCommitted, remainingMs, supersededPending, undoAnnouncement,
+  type PendingDelete,
 } from "@/lib/pending-delete";
 import { commitDeleteAction } from "./tasks/actions";
 
@@ -21,6 +23,24 @@ function writePending(p: PendingDelete | null) {
     else sessionStorage.removeItem(PENDING_DELETE_KEY);
   } catch {}
 }
+function readCommitted(): string[] {
+  try { return parseCommitted(sessionStorage.getItem(COMMITTED_DELETES_KEY)); } catch { return []; }
+}
+function markCommitted(id: string) {
+  try { sessionStorage.setItem(COMMITTED_DELETES_KEY, JSON.stringify(addCommitted(readCommitted(), id))); } catch {}
+}
+/** Sends the delete so it survives the page being hidden or closed. */
+function sendCommitBeacon(id: string) {
+  const body = JSON.stringify({ id });
+  try {
+    if (navigator.sendBeacon?.(COMMIT_DELETE_URL, new Blob([body], { type: "application/json" }))) return;
+  } catch {}
+  try {
+    void fetch(COMMIT_DELETE_URL, {
+      method: "POST", body, keepalive: true, credentials: "same-origin", headers: { "content-type": "application/json" },
+    }).catch(() => {});
+  } catch {}
+}
 function rowsFor(id: string) {
   return Array.from(document.querySelectorAll<HTMLElement>(".task-swipe")).filter((r) => r.dataset.taskId === id);
 }
@@ -37,9 +57,10 @@ function visibleRows() {
 /**
  * Mounted once in the root layout. Handles row deletes with undo:
  * - hides the deleted row, moves focus to the next row (or the previous row, or "Add task"), and shows a
- *   "Task deleted · Undo" toast for about 6 seconds, announced through the toast's polite live region;
- * - commits the delete when the window ends, when another row is deleted, or when the page is hidden or left;
- * - Undo cancels the delete and moves focus back to the restored row.
+ *   "Task deleted · Undo" toast for about 6 seconds, announced through the polite live region;
+ * - commits the delete when the window ends, when another row is deleted, when a link leaves the page, or
+ *   when the page is hidden or closed (beacon to /api/tasks/commit-delete);
+ * - Undo (button, Ctrl+Z or Cmd+Z) cancels the delete and moves focus back to the restored row.
  */
 export function DeleteFocus() {
   const [toast, setToast] = useState<PendingDelete | null>(null);
@@ -62,15 +83,19 @@ export function DeleteFocus() {
         : null;
       (el ?? document.querySelector<HTMLElement>('.fab[aria-label="Add task"]'))?.focus();
     };
-    const commit = async (p: PendingDelete) => {
-      if (committing.current.has(p.id)) return;
-      committing.current.add(p.id);
+    const clearPendingUi = (p: PendingDelete) => {
       if (pendingRef.current?.id === p.id) {
         pendingRef.current = null;
-        writePending(null);
         window.clearTimeout(timerRef.current);
         setToast(null);
       }
+      if (readPending()?.id === p.id) writePending(null);
+    };
+    const commit = async (p: PendingDelete) => {
+      if (committing.current.has(p.id)) return;
+      committing.current.add(p.id);
+      markCommitted(p.id);
+      clearPendingUi(p);
       let failed = false;
       try {
         const result = await commitDeleteAction(p.id);
@@ -108,20 +133,19 @@ export function DeleteFocus() {
       writePending(p);
       showPending(p);
       focusAfter(focus);
-      say(UNDO_TOAST_TEXT + "Undo");
+      const mac = isMacPlatform(navigator.platform || navigator.userAgent);
+      say(undoAnnouncement(mac));
     };
 
     // Rows rendered after a client navigation (or refresh) need the hidden state re-applied.
     const observer = new MutationObserver(() => {
       const p = pendingRef.current;
       if (p) setHidden(p.id, true);
+      for (const id of readCommitted()) setHidden(id, true);
     });
     observer.observe(document.body, { childList: true, subtree: true });
 
     // Leaving the page within the app (client navigation) commits the pending delete right away.
-    // A reload or closing the tab does not: the pending delete stays in sessionStorage, and the next page
-    // load in this tab commits it if the window has ended, or resumes the undo window if it hasn't.
-    // If the tab was closed, sessionStorage is gone, so the task stays (nothing is lost).
     const onNavClick = (event: MouseEvent) => {
       const p = pendingRef.current;
       if (!p || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -132,23 +156,61 @@ export function DeleteFocus() {
       if (url.pathname === location.pathname && url.search === location.search) return;
       void commit(p);
     };
+
+    // The page is being hidden, closed, or left by Back or a typed URL: commit with a beacon that outlives the page.
+    const commitOnLeave = () => {
+      const p = pendingRef.current ?? readPending();
+      if (!p || readCommitted().includes(p.id)) return;
+      markCommitted(p.id);
+      clearPendingUi(p);
+      sendCommitBeacon(p.id);
+    };
+    const onVisibility = () => { if (document.visibilityState === "hidden") commitOnLeave(); };
+
+    // Back/forward cache restore: never bring back the toast or the row for a delete that was committed.
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      const committed = readCommitted();
+      const stored = readPending();
+      if (pendingIsCommitted(stored, committed)) writePending(null);
+      const p = pendingRef.current;
+      if (p && committed.includes(p.id)) {
+        pendingRef.current = null;
+        window.clearTimeout(timerRef.current);
+        setToast(null);
+      }
+      for (const id of committed) setHidden(id, true);
+      if (committed.length) window.location.reload();
+    };
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      const p = pendingRef.current;
+      if (!p || readCommitted().includes(p.id)) return;
+      if (!isUndoShortcut(event, event.target as HTMLElement | null)) return;
+      event.preventDefault();
+      undoRef.current();
+    };
+
     window.addEventListener(DELETE_REQUESTED_EVENT, onDelete);
     document.addEventListener("click", onNavClick, true);
+    window.addEventListener("pagehide", commitOnLeave);
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pageshow", onPageShow);
+    window.addEventListener("keydown", onKeyDown);
 
     // A reload during the undo window: resume it, or commit if the window already ended.
     const stored = readPending();
     if (stored) {
-      if (remainingMs(stored) > 0) showPending(stored);
+      if (pendingIsCommitted(stored, readCommitted())) writePending(null);
+      else if (remainingMs(stored) > 0) showPending(stored);
       else { writePending(null); void commit(stored); }
     }
+    for (const id of readCommitted()) setHidden(id, true);
 
     undoRef.current = () => {
       const p = pendingRef.current;
-      if (!p) return;
-      pendingRef.current = null;
-      writePending(null);
-      window.clearTimeout(timerRef.current);
-      setToast(null);
+      if (!p || readCommitted().includes(p.id)) return;
+      clearPendingUi(p);
       setHidden(p.id, false);
       rowsFor(p.id)[0]?.querySelector<HTMLElement>("a.tx")?.focus();
       say("Task restored");
@@ -158,6 +220,10 @@ export function DeleteFocus() {
       observer.disconnect();
       window.removeEventListener(DELETE_REQUESTED_EVENT, onDelete);
       document.removeEventListener("click", onNavClick, true);
+      window.removeEventListener("pagehide", commitOnLeave);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pageshow", onPageShow);
+      window.removeEventListener("keydown", onKeyDown);
       window.clearTimeout(timerRef.current);
     };
   }, []);

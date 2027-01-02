@@ -47,3 +47,52 @@ export function parsePendingDelete(raw: string | null): PendingDelete | null {
 export function supersededPending(current: PendingDelete | null, nextId: string): PendingDelete | null {
   return current && current.id !== nextId ? current : null;
 }
+
+/** sessionStorage key listing task ids whose delete has been committed, so nothing can offer undo for them again. */
+export const COMMITTED_DELETES_KEY = "family-todo:committed-deletes";
+export const COMMIT_DELETE_URL = "/api/tasks/commit-delete";
+
+export function parseCommitted(raw: string | null): string[] {
+  if (!raw) return [];
+  try {
+    const v = JSON.parse(raw) as unknown;
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(-20) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function addCommitted(list: readonly string[], id: string): string[] {
+  return [...list.filter((x) => x !== id), id].slice(-20);
+}
+
+/** A stored pending delete is stale once its delete has been committed. */
+export function pendingIsCommitted(p: PendingDelete | null, committed: readonly string[]): boolean {
+  return Boolean(p && committed.includes(p.id));
+}
+
+type KeyLike = { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean };
+type TargetLike = { tagName?: string; type?: string; isContentEditable?: boolean } | null;
+
+/** Ctrl+Z or Cmd+Z, without Shift or Alt, and not while typing in a text field or editable element. */
+export function isUndoShortcut(e: KeyLike, target: TargetLike): boolean {
+  if (e.key.toLowerCase() !== "z" || e.altKey || e.shiftKey) return false;
+  if (!(e.ctrlKey || e.metaKey)) return false;
+  if (target) {
+    const tag = (target.tagName ?? "").toLowerCase();
+    if (tag === "textarea" || tag === "select" || target.isContentEditable) return false;
+    if (tag === "input") {
+      const type = (target.type ?? "text").toLowerCase();
+      if (!["button", "checkbox", "radio", "submit", "reset"].includes(type)) return false;
+    }
+  }
+  return true;
+}
+
+export function isMacPlatform(platform: string): boolean {
+  return /mac|iphone|ipad|ipod/i.test(platform);
+}
+
+export function undoAnnouncement(mac: boolean): string {
+  return "Task deleted. Press " + (mac ? "Command" : "Control") + "+Z to undo.";
+}
