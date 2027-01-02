@@ -90,6 +90,16 @@ body { font-family: -apple-system, "Inter", "Segoe UI", Roboto, Helvetica, Arial
 .task-swipe-action { position: absolute; z-index: 0; top: 0; right: 0; bottom: 0; width: 76px; min-height: 44px; display: flex; align-items: center; justify-content: center; border: 0; background: #fdecec; color: var(--ink); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
 .task-swipe-action:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
 .task-swipe-error { padding: 6px 14px; background: var(--surface); color: var(--danger); font-size: 14px; }
+/* Desktop pointer only: a small delete icon on the right of a row, shown on hover or keyboard focus. */
+.task-hover-delete { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .task-hover-delete { position: absolute; z-index: 2; top: 50%; right: 4px; width: 44px; height: 44px; margin-top: -22px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: var(--surface); color: var(--danger); cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .12s ease, background-color .12s ease; touch-action: manipulation; }
+  .task-swipe:hover .task-hover-delete, .task-hover-delete:focus-visible { opacity: 1; pointer-events: auto; }
+  .task-hover-delete:hover { background: #fdecec; }
+  .task-hover-delete:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+  .task-hover-delete:disabled { opacity: 0.6; cursor: default; }
+  .task-swipe.is-open .task-hover-delete { opacity: 0; pointer-events: none; }
+}
 .strike { text-decoration: line-through; color: #a9a6b8; }
 .fab { position: fixed; right: max(22px, calc(50vw - 240px + 22px)); bottom: calc(96px + env(safe-area-inset-bottom)); width: 60px; height: 60px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-fg); font-size: 34px; line-height: 1; cursor: pointer; box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 40%, transparent); z-index: 5; }
 .sheet { margin: auto auto 0; width: 100%; max-width: 480px; border: 0; border-radius: 22px 22px 0 0; padding: 14px 20px calc(24px + env(safe-area-inset-bottom)); background: #fff; color: var(--ink); }
@@ -529,3 +539,9 @@ html:has(.task-page) { scroll-padding-bottom: calc(var(--toast-nav) + var(--toas
   box-sizing: border-box; width: calc(100% - 32px); max-width: 100%;
   min-height: 44px; height: auto; margin: 0 16px 14px; padding: 0 16px;
 }
+
+/* Undo for row deletes: a row waiting out its undo window is hidden; the toast offers Undo. */
+.task-swipe[data-pending-delete] { display: none; }
+.undo-toast { display: flex; align-items: center; gap: 4px; padding: 0 4px 0 14px; pointer-events: auto; }
+.undo-toast-btn { min-height: 44px; min-width: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: #fff; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; touch-action: manipulation; }
+.undo-toast-btn:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }

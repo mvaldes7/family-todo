@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { TabBar } from "./tab-bar";
+import { DeleteFocus } from "./delete-focus";
 import { isAuthConfigured } from "@/lib/config";
 import { getAppState } from "@/lib/server/app-state";
 import { MeLink } from "./me-link";
@@ -27,6 +28,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <body>
         <main className="shell"><div className="safe-top" aria-hidden="true" />{me ? <MeLink name={me.displayName} color={me.color} /> : null}{children}</main>
         <TabBar signedIn={signedIn} />
+        {signedIn ? <DeleteFocus /> : null}
       </body>
     </html>
   );

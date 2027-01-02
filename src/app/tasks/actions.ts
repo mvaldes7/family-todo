@@ -130,3 +130,20 @@ export async function renameTaskAction(prev: SaveTaskState, form: FormData): Pro
   revalidatePath("/", "layout");
   return { ok: (prev.ok ?? 0) + 1 };
 }
+
+/**
+ * Commits a row delete after its undo window, without redirecting (the list refreshes in place).
+ * Same deleteTask as deleteTaskAction, so household and RLS scoping are unchanged.
+ */
+export async function commitDeleteAction(id: string): Promise<SaveTaskState> {
+  try {
+    await withFamilyAlertWrite((s) => deleteTask(s, id));
+  } catch (e) {
+    if (e instanceof ValidationError) return { error: e.message };
+    const auth = authResult(e);
+    if (auth) return auth;
+    throw e;
+  }
+  revalidatePath("/", "layout");
+  return { ok: 1 };
+}
